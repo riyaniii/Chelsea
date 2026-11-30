@@ -64,7 +64,8 @@ echo "==> Jellyfin"
 git clone -q --depth 1 --branch "$JELLYFIN_TAG" https://github.com/jellyfin/jellyfin.git build/jellyfin-source
 dotnet publish build/jellyfin-source/Jellyfin.Server/Jellyfin.Server.csproj -c Release \
   --runtime "$JELLYFIN_RUNTIME" --self-contained true \
-  -p:DebugSymbols=false -p:DebugType=none --output build/jellyfin
+  -p:DebugSymbols=false -p:DebugType=none -p:RunAnalyzers=false -p:TreatWarningsAsErrors=false \
+  --output build/jellyfin
 test -f "build/jellyfin/jellyfin$EXE"
 
 echo "==> PyInstaller"
