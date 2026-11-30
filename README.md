@@ -22,7 +22,7 @@ Chelsea connects with [Stremio](https://www.stremio.com) and its addons, streams
 </p>
 
 ### Installation
-You can install Chelsea as a flatpak on Linux
+You can install Chelsea as a flatpak on Linux, a .dmg on macOS or an installer on Windows
 <table>
   <tr>
   <td>
@@ -39,8 +39,30 @@ You can install Chelsea as a flatpak on Linux
       </a>
     </p>
   </td>
+  <td>
+    <p>
+      <a href="https://github.com/riyaniii/Chelsea/releases/latest">
+        <img src="assets/badges/macOS.png" height="100">
+      </a>
+    </p>
+  </td>
   </tr>
 </table>
+
+### Homebrew
+On macOS you can also install Chelsea with [Homebrew](https://brew.sh):
+
+```sh
+brew tap riyaniii/chelsea https://github.com/riyaniii/Chelsea
+brew install --cask chelsea
+```
+
+Chelsea isn't signed by Apple, so if macOS refuses to open it, install it with `brew install --cask --no-quarantine chelsea`.
+
+### Windows
+Download the installer (`Chelsea-<version>-Setup.exe`) or the portable zip from the [latest release](https://github.com/riyaniii/Chelsea/releases/latest). Everything is bundled, so nothing else needs to be installed.
+
+The installer isn't signed, so Windows SmartScreen may warn you the first time: click **More info**, then **Run anyway**.
 
 ## Screenshots
 
