@@ -40,24 +40,14 @@
   border-radius: 9px;
 }
 
-.genres > button,
-.overview-genres > button {
-  border-radius: 25px;
-}
-
-.overview-genres > button {
-  font-size: 14px;
-  padding: 0 8px;
-}
-
 .row-overlay-right {
   margin-right: -1px;
-  background: linear-gradient(to left, var(--window-bg-color) 0%, transparent 100%);
+  background: linear-gradient(to left, var(--window-bg-color) 0%, rgb(from var(--window-bg-color) r g b / 0) 100%);
 }
 
 .row-overlay-left {
   margin-left: -1px;
-  background: linear-gradient(to right, var(--window-bg-color) 0%, transparent 100%);
+  background: linear-gradient(to right, var(--window-bg-color) 0%, rgb(from var(--window-bg-color) r g b / 0) 100%);
 }
 
 .hero-people {
@@ -81,18 +71,6 @@ progressbar.white-progress > trough > progress {
 
 .carousel-dots {
   color: white;
-}
-
-.reader-osd {
-  color: white;
-  text-shadow:
-    0px 0px 3px rgba(0, 0, 0, 0.6),
-    0px 0px 7px rgba(0, 0, 0, 0.5),
-    0px 0px 10px rgba(0, 0, 0, 0.4);
-}
-
-.addon-tile {
-  padding: 12px;
 }
 
 .download-poster {
@@ -207,6 +185,12 @@ menubutton.cutout-button > button:hover {
   color: white;
   text-shadow: 0px 1px 6px rgba(0, 0, 0, 0.6);
   -gtk-icon-shadow: 0px 1px 6px rgba(0, 0, 0, 0.6);
+}
+
+.hero-header popover *,
+.hero-content popover * {
+  text-shadow: none;
+  -gtk-icon-shadow: none;
 }
 
 .player {
@@ -555,12 +539,12 @@ window:backdrop .player scale {
 }
 
 .path-bar > scrolledwindow undershoot.left {
-  background: linear-gradient(to right, var(--headerbar-shade-color) 6px, transparent 24px);
+  background: linear-gradient(to right, var(--headerbar-shade-color) 6px, rgb(from var(--headerbar-shade-color) r g b / 0) 24px);
   border-left: solid 1px var(--border-color);
 }
 
 .path-bar > scrolledwindow undershoot.right {
-  background: linear-gradient(to left, var(--headerbar-shade-color) 6px, transparent 24px);
+  background: linear-gradient(to left, var(--headerbar-shade-color) 6px, rgb(from var(--headerbar-shade-color) r g b / 0) 24px);
   border-right: solid 1px var(--border-color);
 }
 

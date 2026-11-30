@@ -1,0 +1,31 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $ChelseaStashFilters : Adw.Dialog {
+  title: _("Filters");
+  content-width: 480;
+  content-height: 600;
+
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {
+      [start]
+      Gtk.Button {
+        label: _("Reset");
+        clicked => $on_reset_clicked();
+      }
+
+      [end]
+      Gtk.Button {
+        styles [
+          "suggested-action"
+        ]
+
+        label: _("Apply");
+        clicked => $on_apply_clicked();
+      }
+    }
+
+    content: Adw.PreferencesPage filter_page {};
+  };
+}

@@ -31,6 +31,7 @@
     <file>icons/io.github.riyaniii.Kaori.svg</file>
     <file>icons/drive-harddisk-symbolic.svg</file>
     <file>icons/library-symbolic.svg</file>
+    <file>icons/sliders-horizontal-symbolic.svg</file>
 
     <file>components/card.ui</file>
     <file>components/donate.ui</file>
@@ -58,6 +59,7 @@
     <file>pages/home/page.ui</file>
     <file>pages/library/page.ui</file>
     <file>pages/stash/page.ui</file>
+    <file>pages/stash/filters.ui</file>
     <file>pages/player/options.ui</file>
     <file>pages/player/advisory.ui</file>
     <file>pages/player/page.ui</file>

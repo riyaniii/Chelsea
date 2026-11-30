@@ -12,7 +12,6 @@ class Row(Gtk.Box):
     show_all = GObject.Property(type=bool, default=False)
 
     stack = Gtk.Template.Child()
-    scroller = Gtk.Template.Child()
     list = Gtk.Template.Child()
     empty_label = Gtk.Template.Child()
 

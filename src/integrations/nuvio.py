@@ -23,19 +23,16 @@ STATUS_NO_EVENT = 7
 
 UPLOAD_DISABLED = 0
 UPLOAD_UNLIMITED = 1
-UPLOAD_LIMITED = 2
 
 PROFILES = {"soft": 0, "balanced": 1, "fast": 2}
 
 SOURCE_MAGNET = 0
 
-EVENT_TORRENT_ADDED = 1
 EVENT_TORRENT_METADATA_READY = 2
 EVENT_TORRENT_ERROR = 3
 EVENT_STREAM_PREPARED = 4
 EVENT_TORRENT_REMOVED = 5
 EVENT_STREAM_STOPPED = 6
-EVENT_DISK_CACHE_RECLAIMED = 7
 
 VIDEO_EXTENSIONS = (".mkv", ".mp4", ".avi", ".webm", ".mov", ".m4v", ".ts", ".wmv", ".flv", ".mpg", ".mpeg")
 
@@ -176,28 +173,6 @@ class Stats(ctypes.Structure):
     ]
 
 
-class StreamStats(ctypes.Structure):
-    _fields_ = [
-        ("struct_size", ctypes.c_uint32),
-        ("file_index", ctypes.c_uint32),
-        ("file_size", ctypes.c_uint64),
-        ("contiguous_ready_bytes", ctypes.c_uint64),
-        ("verified_file_bytes", ctypes.c_uint64),
-        ("delivered_bytes", ctypes.c_uint64),
-        ("active_demands", ctypes.c_uint32),
-        ("scheduled_pieces", ctypes.c_uint32),
-        ("blocking_pieces", ctypes.c_uint32),
-        ("primary_blocking_piece", ctypes.c_uint32),
-        ("secondary_blocking_piece", ctypes.c_uint32),
-        ("last_ready_piece", ctypes.c_uint32),
-        ("primary_demand_start", ctypes.c_uint64),
-        ("primary_demand_end", ctypes.c_uint64),
-        ("secondary_demand_start", ctypes.c_uint64),
-        ("secondary_demand_end", ctypes.c_uint64),
-        ("schedule_revision", ctypes.c_uint64),
-    ]
-
-
 SIGNATURES = {
     "nuvio_engine_api_version": ([], ctypes.c_uint32),
     "nuvio_engine_version_string": ([], ctypes.c_char_p),
@@ -209,7 +184,6 @@ SIGNATURES = {
     "nuvio_engine_file_init_sized": ([ctypes.POINTER(File), ctypes.c_uint32], None),
     "nuvio_engine_stream_request_init_sized": ([ctypes.POINTER(StreamRequest), ctypes.c_uint32], None),
     "nuvio_engine_stats_init_sized": ([ctypes.POINTER(Stats), ctypes.c_uint32], None),
-    "nuvio_engine_stream_stats_init_sized": ([ctypes.POINTER(StreamStats), ctypes.c_uint32], None),
     "nuvio_engine_create": ([ctypes.POINTER(Config), ctypes.POINTER(ctypes.c_void_p)], ctypes.c_uint32),
     "nuvio_engine_destroy": ([ctypes.c_void_p], None),
     "nuvio_engine_add_torrent": (
@@ -221,13 +195,9 @@ SIGNATURES = {
         [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_size_t, ctypes.POINTER(File)], ctypes.c_uint32),
     "nuvio_engine_prepare_stream": (
         [ctypes.c_void_p, ctypes.POINTER(StreamRequest), ctypes.POINTER(ctypes.c_uint64)], ctypes.c_uint32),
-    "nuvio_engine_remove_torrent": (
-        [ctypes.c_void_p, ctypes.c_char_p, ctypes.POINTER(ctypes.c_uint64)], ctypes.c_uint32),
     "nuvio_engine_stop_stream": (
         [ctypes.c_void_p, ctypes.c_char_p, ctypes.POINTER(ctypes.c_uint64)], ctypes.c_uint32),
     "nuvio_engine_get_stats": ([ctypes.c_void_p, ctypes.POINTER(Stats)], ctypes.c_uint32),
-    "nuvio_engine_get_stream_stats": (
-        [ctypes.c_void_p, ctypes.c_char_p, ctypes.POINTER(StreamStats)], ctypes.c_uint32),
     "nuvio_engine_reclaim_disk_cache": (
         [ctypes.c_void_p, ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64)], ctypes.c_uint32),
 }
@@ -459,16 +429,6 @@ class Nuvio(GObject.Object):
             return None
         return stats
 
-    def getStreamStats(self, stream_id: str) -> StreamStats | None:
-        if not self.engine:
-            return None
-        stats = StreamStats()
-        self.lib.nuvio_engine_stream_stats_init_sized(ctypes.byref(stats), ctypes.sizeof(StreamStats))
-        status = self.lib.nuvio_engine_get_stream_stats(self.engine, stream_id.encode(), ctypes.byref(stats))
-        if status != STATUS_OK:
-            return None
-        return stats
-
     async def addTorrent(self, magnet: str) -> str:
         self.requireEngine()
         known = self.torrents.get(magnet)
@@ -545,12 +505,6 @@ class Nuvio(GObject.Object):
             return
         request_id = ctypes.c_uint64()
         self.lib.nuvio_engine_stop_stream(self.engine, stream_id.encode(), ctypes.byref(request_id))
-
-    def removeTorrent(self, torrent_id: str):
-        if not self.engine or not torrent_id:
-            return
-        request_id = ctypes.c_uint64()
-        self.lib.nuvio_engine_remove_torrent(self.engine, torrent_id.encode(), ctypes.byref(request_id))
 
     def reclaimDiskCache(self, target_bytes: int = 0):
         if not self.engine:

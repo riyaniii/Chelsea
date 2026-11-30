@@ -1,6 +1,6 @@
 from gettext import gettext as _
 
-from gi.repository import Gio, GLib, Gtk
+from gi.repository import GLib, Gtk
 
 from ..downloads import default_folder
 

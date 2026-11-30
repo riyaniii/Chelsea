@@ -181,7 +181,6 @@ class PreferencesDialog(Adw.PreferencesDialog):
             return
         profiles.update_profile(self.settings, profile["id"], name=name)
         profile["name"] = name
-        self.stremio.profile_name = name
         self.account_avatar.set_text(name)
 
     @Gtk.Template.Callback()

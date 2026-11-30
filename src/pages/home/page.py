@@ -30,11 +30,12 @@ class HomePage(Adw.Bin):
         self.stremio = app.stremio
         self.jellyfin = app.jellyfin
         self.continue_row = Row(_("Continue Watching"), get_meta=lambda item: item.meta,
-                                    item_type=models.LibraryItem)
+                                item_type=models.LibraryItem)
         self.next_up_row = Row(_("Next Up"), get_meta=lambda item: item.meta, item_type=models.LibraryItem)
+        self.rows_box.append(self.continue_row)
+        self.rows_box.append(self.next_up_row)
         self.rows = []
-        self.downloaded_keys = []
-        self.load_task = None
+        self.featured_key = None
         self.waiting_rows = []
         self.limiter = asyncio.Semaphore(MAX_CONCURRENT)
         GLib.timeout_add_seconds(CAROUSEL_INTERVAL_S, self.advance_carousel)
@@ -43,7 +44,8 @@ class HomePage(Adw.Bin):
         self.stremio.connect("notify::library-revision", lambda *args: self.update_continue())
         self.stremio.connect("notify::ready", lambda *args: self.reload())
         self.jellyfin.connect("notify::ready", lambda *args: self.reload())
-        self.jellyfin.connect("notify::library-revision", lambda *args: self.on_downloads_changed())
+        self.jellyfin.connect("notify::library-revision", lambda *args: self.update_continue())
+        self.jellyfin.connect("notify::catalog-revision", lambda *args: self.on_downloads_changed())
         self.reload()
 
     def update_continue(self):
@@ -61,6 +63,15 @@ class HomePage(Adw.Bin):
         self.next_up_row.set_items(next_up)
         self.next_up_row.set_visible(bool(next_up))
         self.continue_row.set_visible(bool(items))
+        self.update_page()
+
+    def update_page(self):
+        if not self.stremio.ready:
+            self.stack.set_visible_child_name("loading")
+        elif self.rows or self.continue_row.get_visible() or self.next_up_row.get_visible():
+            self.stack.set_visible_child_name("home")
+        else:
+            self.stack.set_visible_child_name("empty")
 
     def advance_carousel(self):
         pages = self.carousel.get_n_pages()
@@ -74,7 +85,7 @@ class HomePage(Adw.Bin):
             page = self.carousel.get_nth_page(0)
             page.cancel()
             self.carousel.remove(page)
-        for meta in metas[:CAROUSEL_SIZE]:
+        for meta in [meta for meta in metas if meta.description][:CAROUSEL_SIZE]:
             self.carousel.append(self.make_hero(meta))
         self.carousel_revealer.set_reveal_child(self.carousel.get_n_pages() > 0)
 
@@ -87,75 +98,84 @@ class HomePage(Adw.Bin):
             "search_for", GLib.Variant("s", text)))
         return hero
 
+    def make_row(self, catalog):
+        row = Row(catalog_title(catalog), show_all=True)
+        row.catalog = catalog
+        row.integration = self.jellyfin if catalog.source_id == "jellyfin" else self.stremio
+        row.task = None
+        row.set_loading()
+        row.connect("see-all", self.on_see_all)
+        return row
+
     def reload(self):
-        if not self.stremio.ready:
-            self.stack.set_visible_child_name("loading")
-            return
-        if self.load_task:
-            self.load_task.cancel()
-        self.waiting_rows = []
-
-        for row in [self.continue_row, self.next_up_row] + self.rows:
-            if row.get_parent() is not None:
-                self.rows_box.remove(row)
-
-        self.rows_box.append(self.continue_row)
-        self.rows_box.append(self.next_up_row)
         self.update_continue()
-
+        if not self.stremio.ready:
+            return
         downloaded = self.jellyfin.boardCatalogs()
         catalogs = downloaded + self.stremio.boardCatalogs()
-        self.downloaded_keys = [catalog.key for catalog in downloaded]
-        self.rows = []
-        for catalog in catalogs:
-            row = Row(catalog_title(catalog), show_all=True)
-            row.catalog = catalog
-            row.integration = self.jellyfin if catalog in downloaded else self.stremio
-            row.set_loading()
-            row.connect("see-all", self.on_see_all)
-            self.rows_box.append(row)
-            self.rows.append(row)
+        featured = self.stremio.boardCatalogs()[:1]
+        featured_key = featured[0].key if featured else None
 
-        has_content = bool(catalogs) or self.continue_row.get_visible()
-        self.stack.set_visible_child_name("home" if has_content else "empty")
-        self.load_task = asyncio.create_task(self.load_rows(list(self.rows), len(downloaded)))
+        existing = {row.catalog.key: row for row in self.rows}
+        rows = []
+        for catalog in catalogs:
+            row = existing.pop(catalog.key, None)
+            if row is None:
+                row = self.make_row(catalog)
+                row.task = asyncio.create_task(self.load_row(row))
+            row.catalog = catalog
+            rows.append(row)
+        for row in existing.values():
+            if row.task is not None:
+                row.task.cancel()
+            self.rows_box.remove(row)
+
+        previous = self.next_up_row
+        for row in rows:
+            if row.get_parent() is None:
+                self.rows_box.insert_child_after(row, previous)
+            else:
+                self.rows_box.reorder_child_after(row, previous)
+            previous = row
+        self.rows = rows
+
+        if featured_key != self.featured_key:
+            self.featured_key = featured_key
+            row = next((row for row in rows if row.catalog.key == featured_key), None)
+            if row is None or row.task is None:
+                self.sync_carousel(list(row.store) if row is not None else [])
+        self.update_page()
 
     def on_downloads_changed(self):
-        self.update_continue()
-        if not self.stremio.ready:
-            return
-        keys = [catalog.key for catalog in self.jellyfin.boardCatalogs()]
-        if keys != self.downloaded_keys:
-            self.reload()
-            return
+        self.reload()
         for row in self.rows:
-            if row.integration is self.jellyfin:
-                asyncio.create_task(self.load_row(row, False))
+            if row.integration is self.jellyfin and row.task is None:
+                row.task = asyncio.create_task(self.load_row(row))
 
-    async def load_rows(self, rows, featured_index: int):
-        await asyncio.gather(*(self.load_row(row, index == featured_index) for index, row in enumerate(rows)))
-
-    async def load_row(self, row, featured: bool):
-        async with self.limiter:
-            try:
+    async def load_row(self, row):
+        try:
+            async with self.limiter:
                 metas = await row.integration.getCatalog(row.catalog)
-            except asyncio.CancelledError:
-                raise
-            except Exception as error:
-                row.set_error(_("Could not load this catalog"))
-                print(f"catalog {row.catalog.key} failed: {error}")
-                return
-        self.waiting_rows.append((row, metas, featured))
+        except asyncio.CancelledError:
+            raise
+        except Exception as error:
+            row.task = None
+            row.set_error(_("Could not load this catalog"))
+            print(f"catalog {row.catalog.key} failed: {error}")
+            return
+        row.task = None
+        self.waiting_rows.append((row, metas))
         if len(self.waiting_rows) == 1:
             GLib.idle_add(self.show_next_row)
 
     def show_next_row(self):
         if not self.waiting_rows:
             return GLib.SOURCE_REMOVE
-        row, metas, featured = self.waiting_rows.pop(0)
-        row.set_items(metas[:ROW_LIMIT])
-        if featured:
-            self.sync_carousel([meta for meta in metas if meta.description])
+        row, metas = self.waiting_rows.pop(0)
+        if row in self.rows:
+            row.set_items(metas[:ROW_LIMIT])
+            if row.catalog.key == self.featured_key:
+                self.sync_carousel(metas)
         return GLib.SOURCE_CONTINUE if self.waiting_rows else GLib.SOURCE_REMOVE
 
     def on_see_all(self, row):

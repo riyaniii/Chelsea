@@ -54,7 +54,7 @@ class HeroLogo(Gtk.Widget):
 
 def link_markup(text: str) -> str:
     escaped = GLib.markup_escape_text(text)
-    return f'<a href="{escaped}">{escaped}</a>'
+    return f'<a href="{escaped}"><span weight="normal">{escaped}</span></a>'
 
 
 def people_markup(names: list) -> str:

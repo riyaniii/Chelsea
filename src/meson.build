@@ -70,6 +70,7 @@ blueprint_files = [
   'pages/home/page.blp',
   'pages/library/page.blp',
   'pages/stash/page.blp',
+  'pages/stash/filters.blp',
   'pages/player/options.blp',
   'pages/player/advisory.blp',
   'pages/player/page.blp',

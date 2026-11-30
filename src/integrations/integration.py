@@ -4,8 +4,6 @@ from gi.repository import Gio, GObject
 
 from . import models
 
-MAX_BOARD_CATALOGS = 12
-
 
 class IntegrationError(Exception):
     pass
@@ -15,18 +13,6 @@ class LoginFailed(IntegrationError):
     pass
 
 
-def watch(widget, obj: GObject.Object, callback, signal: str = "items-changed"):
-    def on_signal(*args):
-        callback()
-
-    def on_unrealize(*args):
-        if obj.handler_is_connected(handler):
-            obj.disconnect(handler)
-
-    handler = obj.connect(signal, on_signal)
-    widget.connect("unrealize", on_unrealize)
-
-
 class Integration(GObject.Object):
     __gtype_name__ = 'ChelseaIntegration'
 
@@ -34,8 +20,6 @@ class Integration(GObject.Object):
     display_name = "Integration"
 
     signed_in = GObject.Property(type=bool, default=False)
-    account_name = GObject.Property(type=str, default="")
-    profile_name = GObject.Property(type=str, default="")
     avatar_url = GObject.Property(type=str, default="")
     ready = GObject.Property(type=bool, default=False)
     library_revision = GObject.Property(type=int, default=0)
@@ -86,9 +70,6 @@ class Integration(GObject.Object):
         for task in list(self.background):
             task.cancel()
 
-    async def logIn(self, username: str, password: str):
-        raise NotImplementedError
-
     async def logOut(self):
         raise NotImplementedError
 
@@ -96,7 +77,7 @@ class Integration(GObject.Object):
         raise NotImplementedError
 
     def boardCatalogs(self) -> list[models.Catalog]:
-        return [catalog for catalog in self.getCatalogs() if catalog.board][:MAX_BOARD_CATALOGS]
+        return [catalog for catalog in self.getCatalogs() if catalog.board]
 
     def searchCatalogs(self) -> list[models.Catalog]:
         return [catalog for catalog in self.getCatalogs() if catalog.searchable]

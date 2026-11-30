@@ -16,7 +16,6 @@ class LibraryPage(Adw.Bin):
     __gtype_name__ = "ChelseaLibraryPage"
 
     stack = Gtk.Template.Child()
-    empty_page = Gtk.Template.Child()
     sign_in_button = Gtk.Template.Child()
     type_dropdown = Gtk.Template.Child()
     sort_dropdown = Gtk.Template.Child()

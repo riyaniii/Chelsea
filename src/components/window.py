@@ -10,11 +10,8 @@ VIEW_PARTS = (
     "main_stack",
     "main_nav_view",
     "toast_overlay",
-    "home_page",
     "discover_page",
-    "library_page",
     "search_page",
-    "addons_page",
 )
 
 
@@ -25,7 +22,6 @@ class ChelseaWindow(Adw.ApplicationWindow):
     main_bin = Gtk.Template.Child()
     window_stack = Gtk.Template.Child()
     window_toasts = Gtk.Template.Child()
-    profiles_page = Gtk.Template.Child()
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)

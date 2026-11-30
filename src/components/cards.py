@@ -13,7 +13,7 @@ def open_meta(meta):
             "show_meta", GLib.Variant("(ss)", (meta.type, meta.id)))
 
 
-def card_factory(get_meta=same, landscape: bool = False, poster_width: int = 185) -> Gtk.SignalListItemFactory:
+def card_factory(get_meta=same, poster_width: int = 185) -> Gtk.SignalListItemFactory:
     images = Gio.Application.get_default().images
     factory = Gtk.SignalListItemFactory()
 

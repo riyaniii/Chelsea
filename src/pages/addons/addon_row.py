@@ -1,6 +1,6 @@
 import asyncio
 
-from gi.repository import Adw, GObject, Gtk
+from gi.repository import GObject, Gtk
 
 from ...integrations import models
 

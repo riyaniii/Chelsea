@@ -63,7 +63,6 @@ STREAM_FIELDS = {
 STREAM_HINT_FIELDS = {
     'filename': 'filename',
     'bingeGroup': 'binge_group',
-    'notWebReady': 'not_web_ready',
 }
 
 ADDON_FIELDS = {
@@ -74,8 +73,6 @@ ADDON_FIELDS = {
     'logo': 'logo',
     'types': 'types',
     'catalogs': 'catalogs',
-    'resources': 'resources',
-    'idPrefixes': 'id_prefixes',
 }
 
 LIBRARY_FIELDS = {
@@ -94,7 +91,6 @@ LIBRARY_STATE_FIELDS = {
     'timeOffset': 'time_offset',
     'duration': 'duration',
     'video_id': 'video_id',
-    'timesWatched': 'times_watched',
 }
 
 

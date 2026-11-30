@@ -16,12 +16,8 @@ class ChelseaMainView(Adw.BreakpointBin):
     split_view = Gtk.Template.Child()
     main_nav_view = Gtk.Template.Child()
     toast_overlay = Gtk.Template.Child()
-    home_page = Gtk.Template.Child()
     discover_page = Gtk.Template.Child()
-    library_page = Gtk.Template.Child()
     search_page = Gtk.Template.Child()
-    addons_page = Gtk.Template.Child()
-    downloads_page = Gtk.Template.Child()
 
     active_downloads = GObject.Property(type=int, default=0)
 

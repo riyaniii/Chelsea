@@ -47,12 +47,6 @@ def stream_key(stream: models.Stream) -> str:
     return stream.url
 
 
-def click_delay_ms() -> int:
-    settings = Gtk.Settings.get_default()
-    double_click = settings.props.gtk_double_click_time if settings else 400
-    return max(double_click, 200)
-
-
 @Gtk.Template(resource_path='/io/github/riyaniii/Chelsea/pages/player/page.ui')
 class PlayerPage(Adw.NavigationPage):
     __gtype_name__ = "ChelseaPlayerPage"

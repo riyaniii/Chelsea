@@ -15,7 +15,6 @@ class AddonsPage(Adw.Bin):
     __gtype_name__ = "ChelseaAddonsPage"
 
     search_entry = Gtk.Template.Child()
-    stack = Gtk.Template.Child()
     scroller = Gtk.Template.Child()
     list = Gtk.Template.Child()
 

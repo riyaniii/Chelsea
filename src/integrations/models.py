@@ -78,7 +78,6 @@ class Stream(BasicModel):
     yt_id = GObject.Property(type=str, default="")
     headers = GObject.Property(type=object, default=None)
     binge_group = GObject.Property(type=str, default="")
-    not_web_ready = GObject.Property(type=bool, default=False)
     source_id = GObject.Property(type=str, default="")
     source_name = GObject.Property(type=str, default="")
 
@@ -109,8 +108,6 @@ class Addon(BasicModel):
     logo = GObject.Property(type=str, default="")
     types = GObject.Property(type=object, default=None)
     catalogs = GObject.Property(type=object, default=None)
-    resources = GObject.Property(type=object, default=None)
-    id_prefixes = GObject.Property(type=object, default=None)
     configurable = GObject.Property(type=bool, default=False)
     configuration_required = GObject.Property(type=bool, default=False)
     is_official = GObject.Property(type=bool, default=False)
@@ -157,7 +154,6 @@ class LibraryItem(BasicModel):
     time_offset = GObject.Property(type=GObject.TYPE_INT64, default=0)
     duration = GObject.Property(type=GObject.TYPE_INT64, default=0)
     video_id = GObject.Property(type=str, default="")
-    times_watched = GObject.Property(type=int, default=0)
     imdb_id = GObject.Property(type=str, default="")
     meta = GObject.Property(type=Meta)
 
@@ -197,9 +193,3 @@ class Download(BasicModel):
     downloaded = GObject.Property(type=GObject.TYPE_INT64, default=0)
     progress = GObject.Property(type=float, default=0.0)
     speed = GObject.Property(type=float, default=0.0)
-
-
-class LibraryOptions(GObject.Object):
-    __gtype_name__ = 'ChelseaLibraryOptions'
-    type = GObject.Property(type=str, default="")
-    sort_key = GObject.Property(type=str, default="recent")

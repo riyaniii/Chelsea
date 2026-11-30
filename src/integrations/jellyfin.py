@@ -122,6 +122,7 @@ class Jellyfin(Integration):
 
     serverRunning = GObject.Property(type=bool, default=False)
     serverStarting = GObject.Property(type=bool, default=False)
+    catalog_revision = GObject.Property(type=int, default=0)
 
     def __init__(self, images):
         super().__init__(images)
@@ -136,6 +137,8 @@ class Jellyfin(Integration):
         self.library_items = {}
         self.next_up = []
         self.paths = {}
+        self.titles = None
+        self.progress = None
         self.source = models.Addon(id="jellyfin", name=_("Downloaded"))
         self.data_folder = Path(GLib.get_user_data_dir()) / "chelsea" / "jellyfin"
         self.cache_folder = Path(GLib.get_user_cache_dir()) / "chelsea" / "jellyfin"
@@ -328,7 +331,11 @@ class Jellyfin(Integration):
         self.user_id = ""
         self.token = ""
         self.library_items = {}
+        self.next_up = []
+        self.titles = None
+        self.progress = None
         self.replace(self.library, [])
+        self.catalog_revision += 1
         self.library_revision += 1
 
     async def start(self):
@@ -457,9 +464,21 @@ class Jellyfin(Integration):
                 continue
             series.video_id = chelsea_id(episode["Id"])
             self.next_up.append(series)
+        for item in items.values():
+            item.meta.update_data(progress=item.progress)
+        titles = [(item.id, item.name, item.poster, item.added_at, tuple(item.meta.genres or []))
+                  for item in items.values()]
+        progress = [(item.id, item.video_id, item.time_offset, item.duration, item.last_watched)
+                    for item in items.values()] + [item.id for item in self.next_up]
         self.library_items = items
-        self.replace(self.library, list(items.values()))
-        self.library_revision += 1
+        titles_changed = titles != self.titles
+        self.titles = titles
+        if titles_changed:
+            self.replace(self.library, list(items.values()))
+            self.catalog_revision += 1
+        if titles_changed or progress != self.progress:
+            self.progress = progress
+            self.library_revision += 1
 
     def nextUp(self) -> list[models.LibraryItem]:
         return list(self.next_up)
@@ -537,6 +556,54 @@ class Jellyfin(Integration):
         return [meta for meta in self.metasOfType(catalog.type)
                 if all(word in searchable_text(meta) for word in words)]
 
+    async def filterOptions(self) -> dict:
+        if not self.token:
+            return {}
+        found = await self.get("/Items", userId=self.user_id, Recursive="true", IncludeItemTypes="Movie,Series",
+                               Fields="Genres,Tags")
+        options = {"Genres": set(), "Tags": set(), "OfficialRatings": set(), "Years": set()}
+        for item in found.get("Items", []):
+            options["Genres"].update(item.get("Genres") or [])
+            options["Tags"].update(item.get("Tags") or [])
+            if item.get("OfficialRating"):
+                options["OfficialRatings"].add(item["OfficialRating"])
+            if item.get("ProductionYear"):
+                options["Years"].add(item["ProductionYear"])
+        return {name: list(values) for name, values in options.items()}
+
+    async def findItems(self, query: str, filters: dict, skip: int = 0, limit: int = PAGE_SIZE) -> list[models.Meta]:
+        if not self.token:
+            return []
+        params = {
+            "Recursive": "true",
+            "IncludeItemTypes": filters["type"] or "Movie,Series",
+            "SortBy": f"{filters['sort']},SortName",
+            "SortOrder": "Ascending" if filters["ascending"] else "Descending",
+            "StartIndex": skip,
+            "Limit": limit,
+        }
+        if query:
+            params["SearchTerm"] = query
+        if filters["genres"]:
+            params["Genres"] = "|".join(filters["genres"])
+        if filters["tags"]:
+            params["Tags"] = "|".join(filters["tags"])
+        if filters["year"]:
+            params["Years"] = filters["year"]
+        if filters["rating"]:
+            params["OfficialRatings"] = filters["rating"]
+        if filters["min_score"]:
+            params["MinCommunityRating"] = filters["min_score"]
+        if filters["watched"]:
+            params["Filters"] = filters["watched"]
+        if filters["quality"] == "hd":
+            params["IsHd"] = "true"
+        elif filters["quality"] == "4k":
+            params["Is4K"] = "true"
+        if filters["subtitles"]:
+            params["HasSubtitles"] = "true"
+        return await self.metasFrom("/Items", **params)
+
     async def getMeta(self, meta_type: str, meta_id: str, force: bool = False) -> models.Meta:
         meta = self.modelFor("Meta", (meta_type, meta_id))
         if meta.initialized and not force:
@@ -582,4 +649,9 @@ class Jellyfin(Integration):
                 duration=int(duration * 1000),
                 last_watched=now,
             )
+            item.meta.update_data(progress=item.progress)
             self.library_revision += 1
+        video = self.getModel("Video", video_id)
+        if video is not None:
+            video.update_data(progress=0.0 if watched or duration <= 0 else position / duration,
+                              watched=watched or video.watched)

@@ -1,5 +1,3 @@
-from gettext import gettext as _
-
 from gi.repository import Gdk, GObject, Gtk, Pango
 
 MINIMUM_CHARS = 7
@@ -39,14 +37,6 @@ class PathBar(Gtk.Box):
 
         self.buttons = Gtk.Box()
         self.scroller.set_child(self.buttons)
-
-        self.menu_button = Gtk.MenuButton(icon_name="view-more-symbolic", css_classes=["flat"],
-                                          tooltip_text=_("Current Folder Menu"), visible=False)
-        self.append(self.menu_button)
-
-    def set_menu(self, menu):
-        self.menu_button.set_menu_model(menu)
-        self.menu_button.set_visible(menu is not None)
 
     def set_folders(self, names: list, root_icon: str):
         while self.buttons.get_first_child() is not None:

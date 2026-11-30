@@ -37,6 +37,7 @@ class StreamsView(Adw.Bin):
         self.filter = Gtk.CustomFilter.new(self.filter_func)
         self.model = Gtk.NoSelection(model=Gtk.FilterListModel(model=self.store, filter=self.filter))
         self.list.set_model(self.model)
+        self.addons_handler = app.stremio.connect("notify::addons-revision", lambda *args: self.reload())
         self.task = asyncio.create_task(self.load())
 
     def cancel(self):
@@ -46,7 +47,21 @@ class StreamsView(Adw.Bin):
 
     def do_unrealize(self):
         self.cancel()
+        if self.addons_handler:
+            Gio.Application.get_default().stremio.disconnect(self.addons_handler)
+            self.addons_handler = 0
         Adw.Bin.do_unrealize(self)
+
+    def reload(self):
+        if self.integration is not Gio.Application.get_default().stremio:
+            return
+        self.cancel()
+        self.store.remove_all()
+        self.sources = []
+        self.source_switcher.remove_all()
+        self.switcher_scroller.set_visible(False)
+        self.stack.set_visible_child_name("loading")
+        self.task = asyncio.create_task(self.load())
 
     async def load(self):
         try:
@@ -59,7 +74,8 @@ class StreamsView(Adw.Bin):
                     self.store.splice(self.store.get_n_items(), 0, streams[start:start + STREAMS_PER_FRAME])
                     await asyncio.sleep(FRAME_TIME_S)
         finally:
-            self.task = None
+            if self.task is asyncio.current_task():
+                self.task = None
         if not self.store.get_n_items():
             self.stack.set_visible_child_name("empty")
 

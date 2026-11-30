@@ -17,7 +17,6 @@ API_TIMEOUT = 20
 ADDON_TIMEOUT = 15
 STREAM_TIMEOUT = 25
 FETCH_CONNECTIONS = 16
-LIBRARY_SYNC_INTERVAL = 5 * 60
 WATCHED_THRESHOLD = 0.9
 
 MODEL_CLASSES = {
@@ -104,8 +103,6 @@ class Stremio(Integration):
         self.profile = profile
         self.auth_key = ""
         self.user = {}
-        self.account_name = profile.get("name", "")
-        self.profile_name = profile.get("name", "")
         self.avatar_url = profile.get("avatar", "")
         self.signed_in = False
         self.library_items = {}
@@ -133,7 +130,7 @@ class Stremio(Integration):
                 raise
             except Exception as error:
                 print(f"stremio: could not check the login, staying signed in: {error}")
-                self.setSignedIn(email)
+                self.signed_in = True
         await self.refresh()
         self.ready = True
 
@@ -173,13 +170,9 @@ class Stremio(Integration):
         return response.json()
 
 
-    def setSignedIn(self, email: str):
-        self.account_name = email
-        self.signed_in = True
-
     async def getUser(self) -> dict:
         self.user = await self.authed("getUser", {"type": GET_USER}) or {}
-        self.setSignedIn(self.user.get("email") or self.profile.get("email", ""))
+        self.signed_in = True
         self.avatar_url = self.user.get("avatar") or self.profile.get("avatar", "")
         return self.user
 
@@ -193,11 +186,6 @@ class Stremio(Integration):
         if not result or not result.get("authKey"):
             raise LoginFailed(_("The email or password is wrong."))
         return result["authKey"], result.get("user") or {}
-
-    async def logIn(self, email: str, password: str):
-        auth_key, user = await self.authenticate(email, password)
-        self.secrets.save(email, auth_key)
-        return auth_key, user
 
     async def logOut(self):
         if self.auth_key:
@@ -310,7 +298,7 @@ class Stremio(Integration):
         values = mapped(raw, LIBRARY_FIELDS)
         state = raw.get("state") or {}
         values.update(mapped(state, LIBRARY_STATE_FIELDS))
-        for key in ("time_offset", "duration", "times_watched"):
+        for key in ("time_offset", "duration"):
             values[key] = int(values.get(key) or 0)
         for key in ("added_at", "modified_at", "last_watched", "video_id", "poster", "name", "type"):
             values[key] = asText(values.get(key))
@@ -325,9 +313,6 @@ class Stremio(Integration):
         model.meta = meta
         return model
 
-
-    def addonList(self) -> list[models.Addon]:
-        return list(self.addons)
 
     def supporting(self, resource: str, item_type: str, item_id: str) -> list[models.Addon]:
         return [addon for addon in self.addons

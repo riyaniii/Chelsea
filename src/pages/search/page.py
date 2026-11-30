@@ -23,6 +23,13 @@ class SearchPage(Adw.Bin):
         self.jellyfin = app.jellyfin
         self.task = None
         self.query = ""
+        self.stremio.connect("notify::addons-revision", lambda *args: self.search_again())
+        self.jellyfin.connect("notify::catalog-revision", lambda *args: self.search_again())
+
+    def search_again(self):
+        query, self.query = self.query, ""
+        if query:
+            self.start_search(query)
 
     def focus_entry(self):
         self.entry.grab_focus()

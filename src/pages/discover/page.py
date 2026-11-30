@@ -46,6 +46,7 @@ class DiscoverPage(Adw.Bin):
         self.stremio.connect("notify::addons-revision", lambda *args: self.refresh_types())
         self.stremio.connect("notify::ready", lambda *args: self.refresh_types())
         self.jellyfin.connect("notify::ready", lambda *args: self.refresh_types())
+        self.jellyfin.connect("notify::catalog-revision", lambda *args: self.on_downloads_changed())
         self.refresh_types()
 
     @property
@@ -62,42 +63,68 @@ class DiscoverPage(Adw.Bin):
             return self.genres[index]
         return ""
 
+    @property
+    def meta_type(self) -> str | None:
+        index = self.type_dropdown.get_selected()
+        if 0 <= index < len(self.types):
+            return self.types[index]
+        return None
+
+    def on_downloads_changed(self):
+        showing_downloads = self.catalog is not None and is_jellyfin(self.catalog.base_url)
+        self.refresh_types()
+        if showing_downloads and self.catalog is not None and is_jellyfin(self.catalog.base_url):
+            self.reload()
+
     def refresh_types(self):
         if not self.stremio.ready:
             return
-        self.updating = True
-        self.types = self.stremio.catalogTypes()
+        types = self.stremio.catalogTypes()
         for meta_type in self.jellyfin.catalogTypes():
-            if meta_type not in self.types:
-                self.types.append(meta_type)
-        self.type_dropdown.set_model(string_list([type_title(item) for item in self.types]))
-        self.type_dropdown.set_selected(0)
-        self.updating = False
+            if meta_type not in types:
+                types.append(meta_type)
+        if types != self.types:
+            chosen = self.meta_type
+            self.updating = True
+            self.types = types
+            self.type_dropdown.set_model(string_list([type_title(item) for item in types]))
+            self.type_dropdown.set_selected(types.index(chosen) if chosen in types else 0)
+            self.updating = False
         self.refresh_catalogs()
 
     def refresh_catalogs(self):
-        index = self.type_dropdown.get_selected()
-        meta_type = self.types[index] if 0 <= index < len(self.types) else None
-        self.updating = True
+        previous = self.catalog
         catalogs = self.stremio.browseCatalogs() + self.jellyfin.browseCatalogs()
-        self.catalogs = [catalog for catalog in catalogs if catalog.type == meta_type]
-        labels = [f"{catalog.title} ({catalog.source_name})" for catalog in self.catalogs]
-        self.catalog_dropdown.set_model(string_list(labels))
-        self.catalog_dropdown.set_selected(0)
-        self.updating = False
-        self.refresh_genres()
+        catalogs = [catalog for catalog in catalogs if catalog.type == self.meta_type]
+        keys = [catalog.key for catalog in catalogs]
+        if keys != [catalog.key for catalog in self.catalogs]:
+            self.updating = True
+            self.catalogs = catalogs
+            labels = [f"{catalog.title} ({catalog.source_name})" for catalog in catalogs]
+            self.catalog_dropdown.set_model(string_list(labels))
+            chosen = previous.key if previous is not None else None
+            self.catalog_dropdown.set_selected(keys.index(chosen) if chosen in keys else 0)
+            self.updating = False
+        else:
+            self.catalogs = catalogs
+        current = self.catalog
+        same_catalog = previous is not None and current is not None and previous.key == current.key
+        self.refresh_genres(reload=not same_catalog)
 
-    def refresh_genres(self):
+    def refresh_genres(self, reload: bool = True):
+        chosen = self.genre
         catalog = self.catalog
-        self.updating = True
         genres = list(catalog.genres or []) if catalog else []
-        self.genres = genres if catalog and catalog.genre_required else [""] + genres
-        labels = [genre or ALL_GENRES for genre in self.genres]
-        self.genre_dropdown.set_model(string_list(labels))
-        self.genre_dropdown.set_selected(0)
-        self.genre_dropdown.set_visible(len(self.genres) > 1)
-        self.updating = False
-        self.reload()
+        genres = genres if catalog and catalog.genre_required else [""] + genres
+        if genres != self.genres:
+            self.updating = True
+            self.genres = genres
+            self.genre_dropdown.set_model(string_list([genre or ALL_GENRES for genre in genres]))
+            self.genre_dropdown.set_selected(genres.index(chosen) if chosen in genres else 0)
+            self.genre_dropdown.set_visible(len(genres) > 1)
+            self.updating = False
+        if reload or self.genre != chosen:
+            self.reload()
 
     def select_catalog(self, key: str):
         for catalog in self.stremio.browseCatalogs() + self.jellyfin.browseCatalogs():
@@ -139,8 +166,7 @@ class DiscoverPage(Adw.Bin):
             metas = []
             if self.store.get_n_items() == 0:
                 self.empty_page.set_description(_("Could not load this catalog"))
-        finally:
-            self.load_task = None
+        self.load_task = None
 
         fresh = [meta for meta in metas if meta.id not in self.seen]
         self.seen.update(meta.id for meta in fresh)

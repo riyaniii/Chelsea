@@ -32,6 +32,10 @@ class EpisodeRow(Gtk.ListBoxRow):
         return title
 
     @Gtk.Template.Callback()
+    def overview_text(self, obj, overview):
+        return " ".join((overview or "").split())
+
+    @Gtk.Template.Callback()
     def date_text(self, obj, released):
         return release_date(released)
 
