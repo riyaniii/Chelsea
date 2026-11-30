@@ -28,6 +28,14 @@ template $ChelseaDetailsPage : Adw.NavigationPage {
         show-title: true;
 
         [end]
+        Gtk.MenuButton title_menu_button {
+          icon-name: "view-more-symbolic";
+          tooltip-text: _("More");
+          visible: false;
+          menu-model: title_menu;
+        }
+
+        [end]
         Gtk.ToggleButton panel_button {
           icon-name: "view-list-symbolic";
           tooltip-text: bind template.panel-title;
@@ -67,17 +75,43 @@ template $ChelseaDetailsPage : Adw.NavigationPage {
         Gtk.StackPage {
           name: "content";
 
-          child: $ChelseaHero hero {
-            model: bind template.meta;
-            play-label: bind template.play-label;
-            min-height: 0;
-            description-lines: 5;
-            show-people: true;
-            vexpand: true;
-            play => $on_play();
+          child: Gtk.ScrolledWindow {
+            hscrollbar-policy: never;
+
+            child: Gtk.Box details_box {
+              orientation: vertical;
+              spacing: 18;
+
+              $ChelseaHero hero {
+                model: bind template.meta;
+                play-label: bind template.play-label;
+                min-height: 0;
+                description-lines: 5;
+                show-people: true;
+                vexpand: true;
+                play => $on_play();
+                search-requested => $on_search_requested();
+              }
+            };
           };
         }
       };
     };
   };
+}
+
+menu title_menu {
+  section {
+    item {
+      label: _("Fix Match…");
+      action: "title.fix-match";
+    }
+  }
+
+  section {
+    item {
+      label: _("Move to Trash…");
+      action: "title.trash";
+    }
+  }
 }

@@ -46,6 +46,7 @@ class Meta(BasicModel):
     cast = GObject.Property(type=object, default=None)
     directors = GObject.Property(type=object, default=None)
     trailer = GObject.Property(type=str, default="")
+    imdb_id = GObject.Property(type=str, default="")
     default_video_id = GObject.Property(type=str, default="")
     initialized = GObject.Property(type=bool, default=False)
     in_library = GObject.Property(type=bool, default=False)
@@ -157,6 +158,7 @@ class LibraryItem(BasicModel):
     duration = GObject.Property(type=GObject.TYPE_INT64, default=0)
     video_id = GObject.Property(type=str, default="")
     times_watched = GObject.Property(type=int, default=0)
+    imdb_id = GObject.Property(type=str, default="")
     meta = GObject.Property(type=Meta)
 
     @property
@@ -177,6 +179,13 @@ class LibraryItem(BasicModel):
 class Download(BasicModel):
     __gtype_name__ = 'ChelseaDownload'
     id = GObject.Property(type=str, default="")
+    title = GObject.Property(type=str, default="")
+    subtitle = GObject.Property(type=str, default="")
+    poster = GObject.Property(type=str, default="")
+    paintable = GObject.Property(type=Gdk.Paintable, default=None)
+    meta_id = GObject.Property(type=str, default="")
+    meta_type = GObject.Property(type=str, default="")
+    video_id = GObject.Property(type=str, default="")
     path = GObject.Property(type=str, default="")
     url = GObject.Property(type=str, default="")
     info_hash = GObject.Property(type=str, default="")
@@ -187,6 +196,7 @@ class Download(BasicModel):
     size = GObject.Property(type=GObject.TYPE_INT64, default=0)
     downloaded = GObject.Property(type=GObject.TYPE_INT64, default=0)
     progress = GObject.Property(type=float, default=0.0)
+    speed = GObject.Property(type=float, default=0.0)
 
 
 class LibraryOptions(GObject.Object):

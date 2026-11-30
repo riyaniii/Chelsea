@@ -57,6 +57,11 @@ template $ChelseaPlayerPage : Adw.NavigationPage {
               orientation: vertical;
               spacing: 12;
 
+              $ChelseaHeroLogo opening_logo {
+                halign: center;
+                margin-bottom: 12;
+              }
+
               Adw.Spinner {
                 styles [
                   "cine-spinner"
@@ -77,7 +82,7 @@ template $ChelseaPlayerPage : Adw.NavigationPage {
               Gtk.Label status_detail {
                 styles [
                   "status-text",
-                  "caption",
+                  "body",
                   "numeric"
                 ]
               }
@@ -123,6 +128,93 @@ template $ChelseaPlayerPage : Adw.NavigationPage {
               }
             };
           }
+        }
+
+        [overlay]
+        Gtk.Revealer pause_screen {
+          transition-type: crossfade;
+          transition-duration: 220;
+          can-target: false;
+
+          child: Gtk.Box {
+            styles [
+              "pause-screen"
+            ]
+
+            Gtk.Box {
+              orientation: vertical;
+              valign: end;
+              margin-start: 24;
+              margin-end: 24;
+              margin-top: 40;
+              margin-bottom: 100;
+
+              Gtk.Label {
+                styles [
+                  "pause-kicker"
+                ]
+
+                label: _("You're watching");
+                xalign: 0.0;
+              }
+
+              $ChelseaHeroLogo pause_logo {
+                halign: start;
+                margin-top: 14;
+                max-width: 480;
+                max-height: 140;
+              }
+
+              Gtk.Label pause_title {
+                styles [
+                  "pause-title"
+                ]
+
+                margin-top: 14;
+                xalign: 0.0;
+                wrap: true;
+                lines: 2;
+                ellipsize: end;
+                max-width-chars: 24;
+              }
+
+              Gtk.Label pause_episode_info {
+                styles [
+                  "pause-episode-info"
+                ]
+
+                margin-top: 10;
+                xalign: 0.0;
+              }
+
+              Gtk.Label pause_episode_title {
+                styles [
+                  "pause-episode-title"
+                ]
+
+                margin-top: 12;
+                xalign: 0.0;
+                wrap: true;
+                lines: 2;
+                ellipsize: end;
+                max-width-chars: 36;
+              }
+
+              Gtk.Label pause_description {
+                styles [
+                  "pause-description"
+                ]
+
+                margin-top: 16;
+                xalign: 0.0;
+                wrap: true;
+                lines: 6;
+                ellipsize: end;
+                width-chars: 36;
+                max-width-chars: 48;
+              }
+            }
+          };
         }
 
         [overlay]
@@ -395,6 +487,44 @@ template $ChelseaPlayerPage : Adw.NavigationPage {
               }
             }
           };
+        }
+
+        [overlay]
+        $ChelseaAdvisoryOverlay advisory_overlay {
+          halign: start;
+          valign: start;
+          margin-top: 72;
+          margin-start: 32;
+        }
+
+        [overlay]
+        Gtk.Box {
+          orientation: vertical;
+          spacing: 12;
+          halign: end;
+          valign: end;
+          margin-end: 24;
+          margin-bottom: 120;
+
+          Gtk.Button skip_button {
+            styles [
+              "cine-surface",
+              "skip-button"
+            ]
+
+            halign: end;
+            visible: false;
+            clicked => $on_skip_clicked();
+
+            child: Adw.ButtonContent skip_content {
+              icon-name: "cine-skip-forward-symbolic";
+            };
+          }
+
+          $ChelseaUpNext up_next {
+            visible: false;
+            play => $on_up_next_play();
+          }
         }
       };
     };

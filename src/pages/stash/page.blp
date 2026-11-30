@@ -1,0 +1,38 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $ChelseaStashPage : Adw.Bin {
+  child: Gtk.Stack stack {
+    transition-type: crossfade;
+
+    Gtk.StackPage {
+      name: "starting";
+
+      child: Adw.StatusPage {
+        title: _("Starting Jellyfin");
+        description: _("Your downloads will show up in a moment");
+
+        child: Adw.Spinner {
+          width-request: 48;
+          height-request: 48;
+          halign: center;
+        };
+      };
+    }
+
+    Gtk.StackPage {
+      name: "empty";
+
+      child: Adw.StatusPage {
+        icon-name: "drive-harddisk-symbolic";
+        title: _("Nothing Stashed Yet");
+        description: _("Movies and series you download show up here");
+      };
+    }
+
+    Gtk.StackPage {
+      name: "grid";
+      child: $ChelseaGrid grid {};
+    }
+  };
+}

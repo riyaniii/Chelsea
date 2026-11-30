@@ -1,42 +1,68 @@
 using Gtk 4.0;
 using Adw 1;
 
-template $ChelseaDownloadsPage : Adw.Bin {
+template $ChelseaDownloadsPage : Adw.BreakpointBin {
+  width-request: 360;
+  height-request: 294;
+
   child: Adw.ToolbarView {
     [top]
     Adw.HeaderBar {
-      title-widget: $ChelseaPathBar path_bar {
-        folder-selected => $on_folder_selected();
+      title-widget: Gtk.Box {
+        halign: center;
+
+        Adw.ViewSwitcher view_switcher {
+          stack: downloads_stack;
+          policy: wide;
+        }
+
+        Adw.WindowTitle window_title {
+          title: _("Downloads");
+          visible: false;
+        }
       };
 
       [start]
       $ChelseaSidebarButton {}
 
-      [start]
-      $ChelseaHistoryControls history {
-        location-chosen => $on_location_chosen();
+      [end]
+      Gtk.Button {
+        icon-name: "folder-open-symbolic";
+        tooltip-text: _("Open Download Folder");
+        clicked => $on_open_folder_clicked();
       }
     }
 
-    content: Gtk.Stack stack {
-      transition-type: crossfade;
-
-      Gtk.StackPage {
-        name: "empty";
-
-        child: Adw.StatusPage empty_page {
-          icon-name: "folder-download-symbolic";
-        };
+    content: Adw.ViewStack downloads_stack {
+      Adw.ViewStackPage {
+        name: "stash";
+        title: _("Stash");
+        icon-name: "drive-harddisk-symbolic";
+        child: $ChelseaStashPage {};
       }
 
-      Gtk.StackPage {
-        name: "files";
-
-        child: $ChelseaFileGrid file_grid {
-          activated => $on_file_activated();
-          menu-opening => $on_menu_opening();
-        };
+      Adw.ViewStackPage {
+        name: "downloading";
+        title: _("Downloading");
+        icon-name: "folder-download-symbolic";
+        badge-number: bind template.active-downloads;
+        child: $ChelseaDownloadingPage {};
       }
     };
+
+    [bottom]
+    Adw.ViewSwitcherBar switcher_bar {
+      stack: downloads_stack;
+    }
   };
+
+  Adw.Breakpoint {
+    condition ("max-width: 550sp")
+
+    setters {
+      view_switcher.visible: false;
+      window_title.visible: true;
+      switcher_bar.reveal: true;
+    }
+  }
 }

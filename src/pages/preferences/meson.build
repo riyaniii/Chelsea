@@ -1,5 +1,6 @@
 preferences_sources = [
   '__init__.py',
+  'crop_dialog.py',
   'dialog.py',
 ]
 

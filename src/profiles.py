@@ -1,4 +1,5 @@
 import uuid
+from pathlib import Path
 from gettext import gettext as _
 
 from gi.repository import GLib
@@ -20,6 +21,14 @@ def find_profile(settings, profile_id: str) -> dict | None:
         if profile['id'] == profile_id:
             return profile
     return None
+
+
+def picture_url(profile: dict, account_avatar: str = '') -> str:
+    return profile.get('picture') or account_avatar or profile.get('avatar', '')
+
+
+def pictures_folder() -> Path:
+    return Path(GLib.get_user_data_dir()) / 'chelsea' / 'pictures'
 
 
 def default_name(email: str) -> str:

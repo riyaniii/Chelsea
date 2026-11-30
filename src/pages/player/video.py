@@ -55,6 +55,9 @@ def display_params(widget) -> dict:
     return {param: native} if native else {}
 
 
+PASSTHROUGH_CODECS = "ac3,eac3,dts-hd,truehd"
+
+
 def hwdec_option(enabled: bool) -> str:
     return "auto" if enabled else "no"
 

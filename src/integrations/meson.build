@@ -3,6 +3,7 @@ integration_sources = [
   'endpoints.py',
   'images.py',
   'integration.py',
+  'jellyfin.py',
   'models.py',
   'nuvio.py',
   'stremio.py',

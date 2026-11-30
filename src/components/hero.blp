@@ -50,7 +50,7 @@ template $ChelseaHero : Gtk.Overlay {
   }
 
   [overlay]
-  Gtk.Box {
+  Gtk.Box content {
     styles [
       "hero-content"
     ]
@@ -59,6 +59,7 @@ template $ChelseaHero : Gtk.Overlay {
     spacing: 12;
     valign: end;
     hexpand: true;
+    margin-top: 60;
     margin-start: 30;
     margin-end: 30;
     margin-bottom: 30;
@@ -98,12 +99,13 @@ template $ChelseaHero : Gtk.Overlay {
       }
     }
 
-    Gtk.Box {
-      spacing: 12;
+    Adw.WrapBox {
+      child-spacing: 12;
+      line-spacing: 12;
 
       Gtk.Button {
         styles [
-          "suggested-action"
+          "hero-play"
         ]
 
         tooltip-text: _("Choose a stream to watch");
@@ -116,7 +118,7 @@ template $ChelseaHero : Gtk.Overlay {
       }
 
       Gtk.Button {
-        visible: bind template.compact inverted;
+        visible: bind $library_visible(template.compact, template.model as <$ChelseaMeta>.id) as <bool>;
         tooltip-text: bind $library_tooltip(template.model as <$ChelseaMeta>.in_library) as <string>;
         clicked => $on_library_clicked();
 
@@ -133,7 +135,7 @@ template $ChelseaHero : Gtk.Overlay {
         ]
 
         valign: center;
-        visible: bind template.compact;
+        visible: bind $compact_library_visible(template.compact, template.model as <$ChelseaMeta>.id) as <bool>;
         icon-name: bind $library_icon(template.model as <$ChelseaMeta>.in_library) as <string>;
         tooltip-text: bind $library_tooltip(template.model as <$ChelseaMeta>.in_library) as <string>;
         clicked => $on_library_clicked();
@@ -153,10 +155,13 @@ template $ChelseaHero : Gtk.Overlay {
 
     Gtk.Label {
       styles [
-        "little-bold"
+        "little-bold",
+        "hero-links"
       ]
 
       label: bind $info_text(template.model as <$ChelseaMeta>.release_info, template.model as <$ChelseaMeta>.runtime, template.model as <$ChelseaMeta>.imdb_rating, template.model as <$ChelseaMeta>.genres) as <string>;
+      use-markup: true;
+      activate-link => $on_search_link();
       xalign: 0.0;
       wrap: true;
     }
@@ -174,10 +179,12 @@ template $ChelseaHero : Gtk.Overlay {
 
     Gtk.Label {
       styles [
-        "hero-people"
+        "hero-people",
+        "hero-links"
       ]
 
       label: bind $people_text(template.show-people, template.model as <$ChelseaMeta>.cast, template.model as <$ChelseaMeta>.directors) as <string>;
+      activate-link => $on_search_link();
       visible: bind $people_visible(template.show-people, template.model as <$ChelseaMeta>.cast, template.model as <$ChelseaMeta>.directors) as <bool>;
       use-markup: true;
       xalign: 0.0;

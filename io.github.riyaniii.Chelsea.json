@@ -3,6 +3,9 @@
     "runtime" : "org.gnome.Platform",
     "runtime-version" : "51",
     "sdk" : "org.gnome.Sdk",
+    "sdk-extensions" : [
+        "org.freedesktop.Sdk.Extension.dotnet10"
+    ],
     "command" : "chelsea",
     "finish-args" : [
         "--share=network",
@@ -111,6 +114,46 @@
                     "url" : "https://github.com/mpv-player/mpv.git",
                     "tag" : "v0.42.0",
                     "commit" : "b0841e8c4d156b8403dc1876c4cbd9011eb583f3"
+                }
+            ]
+        },
+        {
+            "name" : "ffmpeg",
+            "buildsystem" : "simple",
+            "build-commands" : [
+                "./configure --prefix=${FLATPAK_DEST} --disable-shared --enable-static --disable-doc --disable-debug --disable-ffplay --enable-gpl",
+                "make -j${FLATPAK_BUILDER_N_JOBS}",
+                "make install-progs"
+            ],
+            "sources" : [
+                {
+                    "type" : "archive",
+                    "url" : "https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz",
+                    "sha256" : "1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433"
+                }
+            ]
+        },
+        {
+            "name" : "jellyfin",
+            "buildsystem" : "simple",
+            "build-options" : {
+                "append-path" : "/usr/lib/sdk/dotnet10/bin",
+                "append-ld-library-path" : "/usr/lib/sdk/dotnet10/lib",
+                "env" : {
+                    "DOTNET_CLI_TELEMETRY_OPTOUT" : "true",
+                    "DOTNET_NOLOGO" : "true"
+                }
+            },
+            "build-commands" : [
+                "dotnet publish Jellyfin.Server/Jellyfin.Server.csproj -c Release --source ./nuget-sources --output ${FLATPAK_DEST}/lib/jellyfin --runtime linux-x64 --self-contained true -p:DebugSymbols=false -p:DebugType=none"
+            ],
+            "sources" : [
+                "jellyfin-nuget-sources.json",
+                {
+                    "type" : "git",
+                    "url" : "https://github.com/jellyfin/jellyfin.git",
+                    "tag" : "v12.4",
+                    "commit" : "83d0d0e7f76e23e2e085c8ff67d28b772d35967d"
                 }
             ]
         },

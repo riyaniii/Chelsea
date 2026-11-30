@@ -3,6 +3,7 @@ from gettext import gettext as _
 from gi.repository import Gdk, Gio, GLib, GObject, Gtk
 
 from ..integrations import models
+from ..integrations.jellyfin import is_jellyfin
 
 
 MAX_PEOPLE = 6
@@ -14,38 +15,57 @@ class HeroLogo(Gtk.Widget):
     __gtype_name__ = "ChelseaHeroLogo"
 
     paintable = GObject.Property(type=Gdk.Paintable)
+    max_width = GObject.Property(type=int, default=LOGO_MAX_WIDTH)
+    max_height = GObject.Property(type=int, default=LOGO_MAX_HEIGHT)
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
-        self.connect("notify::paintable", lambda *args: self.queue_resize())
+        for name in ("paintable", "max-width", "max-height"):
+            self.connect(f"notify::{name}", lambda *args: self.queue_resize())
 
     def logo_size(self):
         ratio = self.paintable.get_intrinsic_aspect_ratio() if self.paintable is not None else 0
         if ratio <= 0:
             return 0, 0
-        height = LOGO_MAX_HEIGHT
+        height = self.max_height
         width = height * ratio
-        if width > LOGO_MAX_WIDTH:
-            width = LOGO_MAX_WIDTH
+        if width > self.max_width:
+            width = self.max_width
             height = width / ratio
         return round(width), round(height)
 
     def do_get_request_mode(self):
-        return Gtk.SizeRequestMode.CONSTANT_SIZE
+        return Gtk.SizeRequestMode.HEIGHT_FOR_WIDTH
 
     def do_measure(self, orientation, for_size):
         width, height = self.logo_size()
-        size = width if orientation == Gtk.Orientation.HORIZONTAL else height
-        return 0, size, -1, -1
+        if orientation == Gtk.Orientation.HORIZONTAL:
+            return 0, width, -1, -1
+        if for_size < 0:
+            return 0, height, -1, -1
+        if for_size < width:
+            height = round(height * for_size / width)
+        return height, height, -1, -1
 
     def do_snapshot(self, snapshot):
         if self.paintable is not None:
             self.paintable.snapshot(snapshot, self.get_width(), self.get_height())
 
 
+def link_markup(text: str) -> str:
+    escaped = GLib.markup_escape_text(text)
+    return f'<a href="{escaped}">{escaped}</a>'
+
+
+def people_markup(names: list) -> str:
+    return ", ".join(link_markup(name) for name in names)
+
+
 @Gtk.Template(resource_path='/io/github/riyaniii/Chelsea/components/hero.ui')
 class Hero(Gtk.Overlay):
     __gtype_name__ = "ChelseaHero"
+
+    content = Gtk.Template.Child()
 
     model = GObject.Property(type=models.Meta)
     play_label = GObject.Property(type=str, default=_("Play"))
@@ -57,13 +77,14 @@ class Hero(Gtk.Overlay):
     __gsignals__ = {
         "play": (GObject.SignalFlags.RUN_FIRST, None, ()),
         "activated": (GObject.SignalFlags.RUN_FIRST, None, ()),
+        "search-requested": (GObject.SignalFlags.RUN_FIRST, None, (str,)),
     }
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
-        self.integration = Gio.Application.get_default().integration
         self.images = Gio.Application.get_default().images
         self.tasks = []
+        self.set_measure_overlay(self.content, True)
         self.connect("notify::model", lambda *args: self.load_images())
         self.load_images()
 
@@ -104,12 +125,17 @@ class Hero(Gtk.Overlay):
             return ""
         lines = []
         if directors:
-            names = GLib.markup_escape_text(", ".join(directors[:MAX_PEOPLE]))
+            names = people_markup(directors[:MAX_PEOPLE])
             lines.append(f"<b>{GLib.markup_escape_text(_('Director'))}</b>  {names}")
         if cast:
-            names = GLib.markup_escape_text(", ".join(cast[:MAX_PEOPLE]))
+            names = people_markup(cast[:MAX_PEOPLE])
             lines.append(f"<b>{GLib.markup_escape_text(_('Cast'))}</b>  {names}")
         return "\n".join(lines)
+
+    @Gtk.Template.Callback()
+    def on_search_link(self, label, text):
+        self.emit("search-requested", text)
+        return True
 
     @Gtk.Template.Callback()
     def on_play_clicked(self, button):
@@ -117,13 +143,22 @@ class Hero(Gtk.Overlay):
 
     @Gtk.Template.Callback()
     def on_library_clicked(self, button):
-        self.integration.runInBackground(self.integration.setInLibrary(self.model, not self.model.in_library))
+        stremio = Gio.Application.get_default().stremio
+        stremio.runInBackground(stremio.setInLibrary(self.model, not self.model.in_library))
 
     @Gtk.Template.Callback()
     def on_trailer_clicked(self, button):
         trailer = self.model.trailer
         uri = trailer if "://" in trailer else f"https://www.youtube.com/watch?v={trailer}"
         Gio.Application.get_default().activate_action("open_uri", GLib.Variant("s", uri))
+
+    @Gtk.Template.Callback()
+    def library_visible(self, obj, compact, meta_id):
+        return not compact and not is_jellyfin(meta_id or "")
+
+    @Gtk.Template.Callback()
+    def compact_library_visible(self, obj, compact, meta_id):
+        return compact and not is_jellyfin(meta_id or "")
 
     @Gtk.Template.Callback()
     def trailer_visible(self, obj, compact, trailer):
@@ -135,11 +170,11 @@ class Hero(Gtk.Overlay):
 
     @Gtk.Template.Callback()
     def info_text(self, obj, release, runtime, rating, genres):
-        parts = [release, runtime]
+        parts = [GLib.markup_escape_text(part) for part in (release, runtime) if part]
         if rating:
-            parts.append("★ " + rating)
-        parts.extend((genres or [])[:3])
-        return "  ·  ".join(part for part in parts if part)
+            parts.append(GLib.markup_escape_text("★ " + rating))
+        parts.extend(link_markup(genre) for genre in (genres or [])[:3])
+        return "  ·  ".join(parts)
 
     @Gtk.Template.Callback()
     def library_icon(self, obj, in_library):

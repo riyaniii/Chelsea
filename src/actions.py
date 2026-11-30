@@ -3,6 +3,7 @@ from gettext import gettext as _
 from gi.repository import Adw, Gtk
 
 from .integrations import IntegrationError
+from .integrations.jellyfin import is_jellyfin
 
 
 def get_window(app):
@@ -41,6 +42,11 @@ def open_search_page(app):
     get_window(app).search_page.focus_entry()
 
 
+def search_for(app, text: str):
+    switch_page(app, 'search')
+    get_window(app).search_page.search_for(text)
+
+
 def show_catalog(app, key: str):
     switch_page(app, 'discover')
     get_window(app).discover_page.select_catalog(key)
@@ -69,7 +75,7 @@ def open_uri(app, uri: str):
 
 
 def open_link(app, uri: str):
-    target = app.integration.parseLink(uri)
+    target = app.stremio.parseLink(uri)
     if target is None:
         show_toast(app, _("Chelsea can't open this link"))
         return None
@@ -103,10 +109,11 @@ async def play_meta(app, meta_type: str, meta_id: str):
 
 async def show_meta(app, meta_type: str, meta_id: str, play: bool = False):
     from .pages.details import DetailsPage
-    meta = app.integration.getModel('Meta', (meta_type, meta_id))
+    integration = app.jellyfin if is_jellyfin(meta_id) else app.stremio
+    meta = integration.getModel('Meta', (meta_type, meta_id))
     if meta is None:
         try:
-            meta = await app.integration.getMeta(meta_type, meta_id)
+            meta = await integration.getMeta(meta_type, meta_id)
         except IntegrationError as error:
             show_toast(app, str(error))
             return

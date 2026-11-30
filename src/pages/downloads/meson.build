@@ -1,5 +1,7 @@
 downloads_sources = [
   '__init__.py',
+  'download_row.py',
+  'downloading.py',
   'page.py',
 ]
 

@@ -41,6 +41,46 @@
       <summary>Use the discrete GPU</summary>
       <description>Start Chelsea on the NVIDIA graphics card when one is available. Takes effect after a restart.</description>
     </key>
+    <key name="resize-window" type="b">
+      <default>true</default>
+      <summary>Resize the window to the video</summary>
+      <description>Resize the window to fit a video when it starts playing, unless the window is maximized or fullscreen.</description>
+    </key>
+    <key name="audio-passthrough" type="b">
+      <default>false</default>
+      <summary>Audio passthrough</summary>
+      <description>Send AC3, E-AC3, DTS-HD and TrueHD audio untouched to a receiver or TV that decodes it.</description>
+    </key>
+    <key name="skip-segments" type="b">
+      <default>true</default>
+      <summary>Skip intros and credits</summary>
+      <description>Look up intro, recap and credits times on IntroDB, by IMDb id, and offer to skip them.</description>
+    </key>
+    <key name="content-advisories" type="b">
+      <default>true</default>
+      <summary>Content advisories</summary>
+      <description>Look up the IMDb parents guide, by IMDb id, and show it when a video starts.</description>
+    </key>
+    <key name="autoplay" type="s">
+      <choices>
+        <choice value="manual"/>
+        <choice value="first"/>
+        <choice value="match"/>
+      </choices>
+      <default>'manual'</default>
+      <summary>Auto-play</summary>
+      <description>What the play button does: show the streams, play the first stream, or play the first stream whose name matches the auto-play pattern.</description>
+    </key>
+    <key name="autoplay-pattern" type="s">
+      <default>'1080p'</default>
+      <summary>Auto-play pattern</summary>
+      <description>A regular expression matched against stream names when auto-play picks a matching stream.</description>
+    </key>
+    <key name="instant-resume" type="b">
+      <default>true</default>
+      <summary>Resume with the last stream</summary>
+      <description>Remember the stream used for each title and start it right away when resuming.</description>
+    </key>
     <key name="audio-language" type="s">
       <default>''</default>
       <summary>Preferred audio languages</summary>

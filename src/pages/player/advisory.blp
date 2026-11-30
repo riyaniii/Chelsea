@@ -1,0 +1,25 @@
+using Gtk 4.0;
+
+template $ChelseaAdvisoryOverlay : Gtk.Box {
+  styles [
+    "advisory"
+  ]
+
+  spacing: 10;
+  can-target: false;
+  opacity: 0;
+
+  Gtk.Box line {
+    styles [
+      "advisory-line"
+    ]
+
+    valign: start;
+    height-request: 0;
+  }
+
+  Gtk.Box rows {
+    orientation: vertical;
+    spacing: 2;
+  }
+}

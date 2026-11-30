@@ -25,24 +25,31 @@ class LibraryPage(Adw.Bin):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         make_shrinkable(self.type_dropdown, self.sort_dropdown)
-        self.integration = Gio.Application.get_default().integration
+        app = Gio.Application.get_default()
+        self.stremio = app.stremio
+        self.jellyfin = app.jellyfin
         self.types = [""]
         self.filter = Gtk.CustomFilter.new(self.filter_func)
         self.sorter = Gtk.CustomSorter.new(self.sort_func)
         self.type_dropdown.set_model(Gtk.StringList.new([_("All")]))
-        filtered = Gtk.FilterListModel(model=self.integration.library, filter=self.filter)
+        libraries = Gio.ListStore(item_type=Gio.ListModel)
+        libraries.append(self.stremio.library)
+        libraries.append(self.jellyfin.library)
+        both = Gtk.FlattenListModel(model=libraries)
+        filtered = Gtk.FilterListModel(model=both, filter=self.filter)
         self.model = Gtk.SortListModel(model=filtered, sorter=self.sorter)
         self.grid.bind_model(self.model, get_meta=lambda item: item.meta)
         self.model.connect("items-changed", lambda *args: self.update_state())
 
-        self.integration.bind_property("signed-in", self.sign_in_button, "visible",
+        self.stremio.bind_property("signed-in", self.sign_in_button, "visible",
                                        GObject.BindingFlags.SYNC_CREATE | GObject.BindingFlags.INVERT_BOOLEAN)
-        self.integration.connect("notify::library-revision", lambda *args: self.on_library_changed())
+        self.stremio.connect("notify::library-revision", lambda *args: self.on_library_changed())
+        self.jellyfin.connect("notify::library-revision", lambda *args: self.on_library_changed())
         self.on_library_changed()
 
     def on_library_changed(self):
         types = [""]
-        for item in self.integration.savedItems():
+        for item in self.stremio.savedItems() + self.jellyfin.savedItems():
             if item.type not in types:
                 types.append(item.type)
         if types != self.types:

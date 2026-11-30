@@ -1,0 +1,53 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $ChelseaDownloadingPage : Adw.Bin {
+  child: Gtk.Stack stack {
+    transition-type: crossfade;
+
+    Gtk.StackPage {
+      name: "empty";
+
+      child: Adw.StatusPage {
+        icon-name: "folder-download-symbolic";
+        title: _("No Downloads");
+        description: _("Use the menu next to a stream to save it for offline viewing");
+      };
+    }
+
+    Gtk.StackPage {
+      name: "list";
+
+      child: Gtk.ScrolledWindow {
+        hscrollbar-policy: never;
+
+        child: Adw.Clamp {
+          maximum-size: 900;
+
+          child: Gtk.ListView list {
+            styles [
+              "navigation-sidebar"
+            ]
+
+            margin-start: 12;
+            margin-end: 12;
+            margin-bottom: 12;
+            single-click-activate: true;
+            activate => $on_activate();
+
+            factory: Gtk.SignalListItemFactory {
+              setup => $on_setup();
+              bind => $on_bind();
+              unbind => $on_unbind();
+            };
+
+            header-factory: Gtk.SignalListItemFactory {
+              setup => $on_header_setup();
+              bind => $on_header_bind();
+            };
+          };
+        };
+      };
+    }
+  };
+}

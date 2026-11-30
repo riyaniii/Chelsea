@@ -4,7 +4,9 @@ from pathlib import Path
 
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
+from ...components.formats import episode_label
 from ...integrations import models
+from ...integrations.jellyfin import is_jellyfin
 from ...integrations.nuvio import magnetUri
 from .stream_card import StreamCard
 
@@ -26,7 +28,8 @@ class StreamsView(Adw.Bin):
         self.meta = meta
         self.video = video
         self.video_id = video.id if video is not None else (meta.default_video_id or meta.id)
-        self.integration = Gio.Application.get_default().integration
+        app = Gio.Application.get_default()
+        self.integration = app.jellyfin if is_jellyfin(meta.id) else app.stremio
         self.group_by_source = Gio.Application.get_default().settings.get_boolean("group-streams")
         self.sources = []
 
@@ -98,7 +101,7 @@ class StreamsView(Adw.Bin):
     def download(self, stream: models.Stream):
         app = Gio.Application.get_default()
         if not app.settings.get_boolean("ask-download-location"):
-            item = app.downloads.add(self.meta, self.video, stream)
+            item = app.downloads.add(self.meta, self.video, stream, episode_label(self.video))
             app.activate_action("show_toast", GLib.Variant("s", _("Downloading {}").format(Path(item.path).name)))
             return
         suggested = app.downloads.suggested_path(self.meta, self.video, stream)
@@ -111,7 +114,7 @@ class StreamsView(Adw.Bin):
         except GLib.Error:
             return
         app = Gio.Application.get_default()
-        item = app.downloads.add(self.meta, self.video, stream, Path(file.get_path()))
+        item = app.downloads.add(self.meta, self.video, stream, episode_label(self.video), Path(file.get_path()))
         app.activate_action("show_toast", GLib.Variant("s", _("Downloading {}").format(Path(item.path).name)))
 
     def play(self, stream: models.Stream, from_start: bool = False):

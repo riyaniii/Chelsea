@@ -1,0 +1,104 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $ChelseaDownloadRow : Gtk.Box {
+  spacing: 12;
+  margin-top: 6;
+  margin-bottom: 6;
+  margin-start: 6;
+  margin-end: 6;
+
+  Adw.Bin {
+    styles [
+      "download-poster"
+    ]
+
+    valign: center;
+    overflow: hidden;
+
+    child: Gtk.Overlay {
+      child: Gtk.Image {
+        styles [
+          "dimmed"
+        ]
+
+        icon-name: "video-x-generic-symbolic";
+        width-request: 50;
+        height-request: 75;
+      };
+
+      [overlay]
+      Gtk.Picture {
+        paintable: bind template.model as <$ChelseaDownload>.paintable;
+        content-fit: cover;
+      }
+    };
+  }
+
+  Gtk.Box {
+    orientation: vertical;
+    spacing: 3;
+    valign: center;
+    hexpand: true;
+
+    Gtk.Label {
+      label: bind template.model as <$ChelseaDownload>.title;
+      xalign: 0.0;
+      ellipsize: end;
+    }
+
+    Gtk.Label {
+      styles [
+        "dimmed"
+      ]
+
+      label: bind template.model as <$ChelseaDownload>.subtitle;
+      visible: bind $has_text(template.model as <$ChelseaDownload>.subtitle) as <bool>;
+      xalign: 0.0;
+      ellipsize: end;
+    }
+
+    Gtk.Label {
+      styles [
+        "dimmed",
+        "caption",
+        "numeric"
+      ]
+
+      label: bind $status_text(template.model as <$ChelseaDownload>.state, template.model as <$ChelseaDownload>.downloaded, template.model as <$ChelseaDownload>.size, template.model as <$ChelseaDownload>.speed) as <string>;
+      xalign: 0.0;
+      ellipsize: end;
+    }
+
+    Gtk.ProgressBar {
+      margin-top: 3;
+      fraction: bind template.model as <$ChelseaDownload>.progress;
+      visible: bind $is_unfinished(template.model as <$ChelseaDownload>.state) as <bool>;
+    }
+  }
+
+  Gtk.Button {
+    styles [
+      "flat",
+      "circular"
+    ]
+
+    valign: center;
+    icon-name: bind $toggle_icon(template.model as <$ChelseaDownload>.state) as <string>;
+    tooltip-text: bind $toggle_tooltip(template.model as <$ChelseaDownload>.state) as <string>;
+    visible: bind $is_unfinished(template.model as <$ChelseaDownload>.state) as <bool>;
+    clicked => $on_toggle_clicked();
+  }
+
+  Gtk.Button {
+    styles [
+      "flat",
+      "circular"
+    ]
+
+    valign: center;
+    icon-name: bind $remove_icon(template.model as <$ChelseaDownload>.state) as <string>;
+    tooltip-text: bind $remove_tooltip(template.model as <$ChelseaDownload>.state) as <string>;
+    clicked => $on_remove_clicked();
+  }
+}

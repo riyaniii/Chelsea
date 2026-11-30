@@ -31,9 +31,9 @@ class Secrets:
         except Exception as error:
             print(f'[chelsea] saving the login failed: {error}')
 
-    def load(self, account: str) -> str:
+    async def load(self, account: str) -> str:
         try:
-            return Secret.password_lookup_sync(SCHEMA, self.attributes(account), None) or ''
+            return await Secret.password_lookup(SCHEMA, self.attributes(account), None) or ''
         except Exception as error:
             print(f'[chelsea] loading the login failed: {error}')
             return ''

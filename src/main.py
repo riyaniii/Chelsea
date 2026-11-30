@@ -1,4 +1,5 @@
 import asyncio
+import faulthandler
 import os
 import platform
 import sys
@@ -17,12 +18,14 @@ from gettext import gettext as _
 from gi.repository import Adw, Gio, GLib, Gtk
 
 from .constants import APPLICATION_ID, DONATE_URL, NAME, RESOURCE_PATH, WEBSITE
-from .integrations import Images, Nuvio, Stremio
+from .integrations import Images, Jellyfin, Nuvio, Stremio
+from .integrations.jellyfin import has_videos
 from . import profiles
 from .integrations import LoginFailed
 from .gpu import prefer_nvidia_gpu
 from .mpris import MPRIS
 from .passwords import Secrets
+from .playback_memory import PlaybackMemory
 
 METAINFO_PATH = f'{RESOURCE_PATH}/{APPLICATION_ID}.metainfo.xml'
 REFRESH_INTERVAL = 120
@@ -40,7 +43,6 @@ class ChelseaApplication(Adw.Application):
         self.images = Images()
         self.secrets = Secrets('stremio')
         self.stremio = Stremio(self.images, self.settings, self.secrets)
-        self.integration = self.stremio
         self.engine = Nuvio()
         self.window = None
         self.player_page = None
@@ -48,6 +50,10 @@ class ChelseaApplication(Adw.Application):
         self.last_refresh = 0.0
         from .downloads import Downloads
         self.downloads = Downloads(self.settings, self.engine, self.start_engine)
+        self.downloads.connect('finished', self.on_download_finished)
+        self.jellyfin = Jellyfin(self.images)
+        self.playback_memory = PlaybackMemory()
+        self.settings.connect('changed::download-folder', self.on_download_folder_changed)
         self.mpris = MPRIS(self)
 
         self.create_action('quit', lambda *args: self.quit(), ['<control>q'])
@@ -59,16 +65,18 @@ class ChelseaApplication(Adw.Application):
 
     def select_profile(self, profile: dict) -> None:
         self.settings.set_string('last-profile', profile['id'])
-        self.integration.useProfile(profile)
+        self.stremio.useProfile(profile)
+        self.jellyfin.useProfile(profile)
         self.last_refresh = time.monotonic()
         if self.window is not None:
             self.window.show_main()
         asyncio.create_task(self.start_integration(profile))
+        asyncio.create_task(self.start_jellyfin_profile())
         self.remind_to_donate()
 
     async def start_integration(self, profile: dict) -> None:
         try:
-            await self.integration.start()
+            await self.stremio.start()
         except LoginFailed as error:
             if self.window is not None:
                 self.window.show_profiles()
@@ -76,9 +84,16 @@ class ChelseaApplication(Adw.Application):
                 from .pages.setup import SetupDialog
                 SetupDialog(login_only=True, email=profile.get('email', '')).present(self.window)
         except Exception as error:
-            print(f'[chelsea] starting {self.integration.display_name} failed: {error}')
-            self.integration.ready = True
+            print(f'[chelsea] starting {self.stremio.display_name} failed: {error}')
+            self.stremio.ready = True
         self.open_pending_link()
+
+    async def start_jellyfin_profile(self) -> None:
+        try:
+            await self.jellyfin.start()
+        except Exception as error:
+            print(f'[chelsea] loading downloads from jellyfin failed: {error}')
+            self.jellyfin.ready = True
 
     def add_account(self, email: str, auth_key: str, user: dict) -> dict:
         self.secrets.save(email, auth_key)
@@ -101,10 +116,12 @@ class ChelseaApplication(Adw.Application):
 
     def refresh_soon(self):
         now = time.monotonic()
-        if not self.integration.ready or now - self.last_refresh < REFRESH_MIN_GAP:
+        if not self.stremio.ready or now - self.last_refresh < REFRESH_MIN_GAP:
             return
         self.last_refresh = now
-        self.integration.runInBackground(self.integration.refresh())
+        self.stremio.runInBackground(self.stremio.refresh())
+        if self.jellyfin.ready:
+            self.jellyfin.runInBackground(self.jellyfin.refresh())
 
     def start_engine(self) -> bool:
         if self.engine.available:
@@ -115,10 +132,28 @@ class ChelseaApplication(Adw.Application):
             upload=self.settings.get_boolean('torrent-upload'),
         )
 
+    async def start_jellyfin(self) -> None:
+        try:
+            await self.jellyfin.start_instance(self.downloads.folder())
+        except Exception as error:
+            print(f'[chelsea] starting jellyfin failed: {error}')
+
+    def on_download_finished(self, downloads, item) -> None:
+        self.jellyfin.runInBackground(self.jellyfin.add_downloads(self.downloads.folder()))
+
+    def on_download_folder_changed(self, settings, key) -> None:
+        folder = self.downloads.folder()
+        if self.jellyfin.serverRunning:
+            self.jellyfin.runInBackground(self.jellyfin.add_libraries(folder))
+        elif has_videos(folder):
+            asyncio.create_task(self.start_jellyfin())
+
     def do_activate(self) -> None:
         if self.window is not None:
             self.window.present()
             return
+        if has_videos(self.downloads.folder()):
+            asyncio.create_task(self.start_jellyfin())
         window = self.open_window()
         if not self.settings.get_boolean('welcome-shown'):
             window.show_profiles()
@@ -140,7 +175,7 @@ class ChelseaApplication(Adw.Application):
     def open_pending_link(self) -> None:
         if not self.pending_link or self.window is None:
             return
-        if self.window.window_stack.get_visible_child_name() != 'main' or not self.integration.ready:
+        if self.window.window_stack.get_visible_child_name() != 'main' or not self.stremio.ready:
             return
         link, self.pending_link = self.pending_link, ''
         self.activate_action('open_link', GLib.Variant('s', link))
@@ -159,18 +194,22 @@ class ChelseaApplication(Adw.Application):
         return False
 
     def do_shutdown(self) -> None:
-        self.integration.close()
+        if self.player_page is not None:
+            self.player_page.close_player()
+        self.stremio.close()
+        self.jellyfin.close()
         self.images.close()
         self.downloads.close()
+        self.jellyfin.terminate_instance()
         self.engine.stop()
         Adw.Application.do_shutdown(self)
 
     def debug_info(self) -> str:
         lines = [
             f'{NAME}: {self.version}',
-            f'Integration: {self.integration.display_name}',
-            f'Signed in: {"yes" if self.integration.signed_in else "no"}',
-            f'Addons: {", ".join(addon.name for addon in self.integration.addons)}',
+            f'Jellyfin: {"running" if self.jellyfin.serverRunning else "not running"}',
+            f'Signed in: {"yes" if self.stremio.signed_in else "no"}',
+            f'Addons: {", ".join(addon.name for addon in self.stremio.addons)}',
             f'Nuvio engine: {self.engine.version() or "not started"}',
             f'Platform: {platform.platform()}',
             f'Python: {platform.python_version()}',
@@ -199,7 +238,11 @@ class ChelseaApplication(Adw.Application):
             'Stremio https://www.stremio.com',
             'Nuvio Engine https://github.com/NuvioMedia/nuvio-engine',
             'mpv https://mpv.io',
+            'Jellyfin https://jellyfin.org',
+            'FFmpeg https://ffmpeg.org',
+            'IntroDB https://introdb.app',
             'Cine https://github.com/diegopvlk/Cine',
+            'Showtime https://apps.gnome.org/Showtime',
             'GTK https://gtk.org',
             'Libadwaita https://gnome.pages.gitlab.gnome.org/libadwaita/',
             'Blueprint https://gnome.pages.gitlab.gnome.org/blueprint-compiler/',
@@ -208,6 +251,8 @@ class ChelseaApplication(Adw.Application):
         dialog.add_legal_section('Cine', '© Diego Povliuk. The player design is based on Cine.',
                                  Gtk.License.GPL_3_0, None)
         dialog.add_legal_section('mpv', '© mpv contributors', Gtk.License.LGPL_2_1, None)
+        dialog.add_legal_section('Jellyfin', '© Jellyfin contributors', Gtk.License.GPL_2_0, None)
+        dialog.add_legal_section('FFmpeg', '© FFmpeg contributors', Gtk.License.GPL_2_0, None)
         dialog.add_legal_section(
             _('Icons'),
             _('Some icons come from the GNOME Icon Development Kit'),
@@ -249,5 +294,6 @@ class ChelseaApplication(Adw.Application):
 
 
 def main(version: str) -> int:
+    faulthandler.enable()
     prefer_nvidia_gpu(Gio.Settings(schema_id=APPLICATION_ID))
     return ChelseaApplication(version).run(sys.argv)

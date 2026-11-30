@@ -19,7 +19,7 @@ class ProfileTile(Gtk.Button):
         is_guest = profile["kind"] == profiles.GUEST
         avatar = Adw.Avatar(size=TILE_AVATAR_SIZE, text=profile["name"], show_initials=not is_guest,
                             icon_name="avatar-default-symbolic")
-        load_avatar(avatar, profile.get("avatar", ""))
+        load_avatar(avatar, profiles.picture_url(profile))
         overlay.set_child(avatar)
         if manage and not is_guest:
             badge = Gtk.Image(icon_name="user-trash-symbolic", css_classes=["profile-remove"],

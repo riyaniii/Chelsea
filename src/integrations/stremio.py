@@ -124,7 +124,7 @@ class Stremio(Integration):
     async def start(self):
         if self.is_account:
             email = self.profile["email"]
-            self.auth_key = await asyncio.to_thread(self.secrets.load, email)
+            self.auth_key = await self.secrets.load(email)
             if not self.auth_key:
                 raise LoginFailed(_("Sign in again to use this profile"))
             try:

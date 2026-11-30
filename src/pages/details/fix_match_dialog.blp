@@ -1,0 +1,91 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $ChelseaFixMatchDialog : Adw.Dialog {
+  title: _("Fix Match");
+  content-width: 480;
+  content-height: 560;
+
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {}
+
+    [top]
+    Gtk.Box {
+      spacing: 6;
+      margin-start: 12;
+      margin-end: 12;
+      margin-bottom: 6;
+
+      Gtk.SearchEntry name_entry {
+        hexpand: true;
+        placeholder-text: _("Title");
+        activate => $on_search();
+      }
+
+      Gtk.Entry year_entry {
+        placeholder-text: _("Year");
+        width-chars: 6;
+        max-width-chars: 6;
+        input-purpose: digits;
+        activate => $on_search();
+      }
+
+      Gtk.Button {
+        styles [
+          "suggested-action"
+        ]
+
+        label: _("Search");
+        clicked => $on_search();
+      }
+    }
+
+    content: Gtk.Stack stack {
+      transition-type: crossfade;
+
+      Gtk.StackPage {
+        name: "loading";
+
+        child: Adw.Spinner {
+          width-request: 48;
+          height-request: 48;
+          halign: center;
+          valign: center;
+        };
+      }
+
+      Gtk.StackPage {
+        name: "empty";
+
+        child: Adw.StatusPage {
+          icon-name: "system-search-symbolic";
+          title: _("No Matches");
+          description: _("Try another title or year");
+        };
+      }
+
+      Gtk.StackPage {
+        name: "results";
+
+        child: Gtk.ScrolledWindow {
+          hscrollbar-policy: never;
+
+          child: Gtk.ListBox results {
+            styles [
+              "boxed-list"
+            ]
+
+            valign: start;
+            margin-start: 12;
+            margin-end: 12;
+            margin-top: 6;
+            margin-bottom: 12;
+            selection-mode: none;
+            row-activated => $on_result_activated();
+          };
+        };
+      }
+    };
+  };
+}

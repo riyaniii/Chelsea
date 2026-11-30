@@ -77,6 +77,7 @@ template $ChelseaMainView : Adw.BreakpointBin {
               name: "downloads";
               title: _("Downloads");
               icon-name: "folder-download-symbolic";
+              badge-number: bind template.active-downloads;
               child: $ChelseaDownloadsPage downloads_page {};
             }
 

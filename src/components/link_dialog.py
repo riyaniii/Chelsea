@@ -49,7 +49,7 @@ class LinkDialog(Adw.Dialog):
     def __init__(self, link, **kwargs):
         super().__init__(**kwargs)
         self.app = Gio.Application.get_default()
-        self.integration = self.app.integration
+        self.stremio = self.app.stremio
         self.link = link
         self.addon = None
         self.logo_task = None
@@ -88,7 +88,7 @@ class LinkDialog(Adw.Dialog):
 
     async def load_addon(self):
         try:
-            addon = await self.integration.previewAddon(self.link.url)
+            addon = await self.stremio.previewAddon(self.link.url)
         except asyncio.CancelledError:
             raise
         except Exception as error:
@@ -122,7 +122,7 @@ class LinkDialog(Adw.Dialog):
     async def install(self):
         self.stack.set_visible_child_name("loading")
         try:
-            installed = await self.integration.installAddon(self.addon.transport_url)
+            installed = await self.stremio.installAddon(self.addon.transport_url)
         except asyncio.CancelledError:
             raise
         except Exception as error:

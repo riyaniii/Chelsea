@@ -5,15 +5,16 @@
   <project_license>GPL-3.0-or-later</project_license>
 
   <name>Chelsea</name>
-  <summary>Watch movies and series</summary>
+  <summary>A home for your shows.</summary>
   <description>
     <p>Chelsea lets you discover and watch movies and series from your Stremio addons, with a beautiful libadwaita interface and a built-in player.</p>
     <ul>
       <li>A beautiful libadwaita interface that works on desktops, tablets and phones</li>
       <li>Catalogs, search and title pages from any Stremio addon</li>
-      <li>A built-in mpv player with subtitles, chapters and seek bar previews</li>
+      <li>A built-in mpv player with subtitles, chapters, seek bar previews and skip intro</li>
+      <li>Up Next, content advisories and a pause screen while you watch</li>
       <li>Torrent streaming built in</li>
-      <li>Downloads for offline viewing</li>
+      <li>Downloads with a queue, and a Stash of everything you downloaded, organised by a built-in Jellyfin server</li>
     </ul>
   </description>
 
@@ -47,24 +48,46 @@
 
   <screenshots>
     <screenshot type="default">
-      <image>https://raw.githubusercontent.com/riyaniii/Chelsea/0.1.3/assets/Screenshots/home.png</image>
+      <image>https://raw.githubusercontent.com/riyaniii/Chelsea/0.2.0/assets/Screenshots/home.png</image>
       <caption>Home</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/riyaniii/Chelsea/0.1.3/assets/Screenshots/details.png</image>
+      <image>https://raw.githubusercontent.com/riyaniii/Chelsea/0.2.0/assets/Screenshots/details.png</image>
       <caption>Title details and episodes</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/riyaniii/Chelsea/0.1.3/assets/Screenshots/player.png</image>
+      <image>https://raw.githubusercontent.com/riyaniii/Chelsea/0.2.0/assets/Screenshots/player.png</image>
       <caption>Player</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/riyaniii/Chelsea/0.1.3/assets/Screenshots/discover.png</image>
+      <image>https://raw.githubusercontent.com/riyaniii/Chelsea/0.2.0/assets/Screenshots/discover.png</image>
       <caption>Discover</caption>
     </screenshot>
   </screenshots>
 
   <releases>
+    <release version="0.2.0" date="2026-11-30">
+      <description translate="no">
+        <ul>
+          <li>Downloads now queue up, show their progress and speed, and can be paused or cancelled</li>
+          <li>New Stash page with everything you downloaded, organised by a built-in Jellyfin server</li>
+          <li>Downloaded titles show up on Home, Library, Search and Discover, and Continue Watching includes them</li>
+          <li>Fix a wrongly matched download or move it to the trash from its title page</li>
+          <li>Skip intros, recaps and credits</li>
+          <li>Up Next counts down to the next episode at the credits</li>
+          <li>Content advisories when a video starts, and a "You're watching" screen when paused</li>
+          <li>If a stream fails or stalls, Chelsea tries the next one, and playback no longer jumps to the next episode by itself</li>
+          <li>Play can start the first or a matching stream right away, and Resume reuses the stream you watched last</li>
+          <li>Audio and subtitle choices are remembered for each show</li>
+          <li>The window smoothly resizes to fit the video</li>
+          <li>Audio passthrough for receivers and TVs</li>
+          <li>Pick and crop a picture for each profile</li>
+          <li>Cast, directors and genres open a search</li>
+          <li>Title pages no longer squash the logo or cut off text in small windows</li>
+          <li>Fixed a crash when opening a Stremio account profile</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.1.3" date="2026-11-25">
       <description translate="no">
         <ul>

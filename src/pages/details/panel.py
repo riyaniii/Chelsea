@@ -3,6 +3,7 @@ from gettext import gettext as _
 from gi.repository import Adw, Gio, Gtk
 
 from ...integrations import models
+from ...integrations.jellyfin import is_jellyfin
 from .episode_row import EpisodeRow
 from .streams_view import StreamsView
 
@@ -28,12 +29,14 @@ class EpisodesPanel(Adw.Bin):
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
-        self.integration = Gio.Application.get_default().integration
+        self.app = Gio.Application.get_default()
+        self.integration = self.app.stremio
         self.meta = None
         self.seasons = []
 
     def set_meta(self, meta: models.Meta):
         self.meta = meta
+        self.integration = self.app.jellyfin if is_jellyfin(meta.id) else self.app.stremio
         if meta.is_series:
             self.fill_seasons()
             self.nav.replace([self.episodes_page])

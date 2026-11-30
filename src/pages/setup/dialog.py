@@ -39,7 +39,7 @@ class SetupDialog(Adw.Dialog):
         super().__init__()
         self.app = Gio.Application.get_default()
         self.settings = self.app.settings
-        self.integration = self.app.integration
+        self.stremio = self.app.stremio
         self.login_only = login_only
         self.current = 0
         self.profile = None
@@ -103,7 +103,7 @@ class SetupDialog(Adw.Dialog):
 
     async def try_sign_in(self, email: str, password: str):
         try:
-            auth_key, user = await self.integration.authenticate(email, password)
+            auth_key, user = await self.stremio.authenticate(email, password)
         except LoginFailed as error:
             self.stack.set_visible_child_name("pages")
             self.show_login(str(error))

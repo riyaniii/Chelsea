@@ -29,6 +29,15 @@ def episode_code(video) -> str:
     return video.title
 
 
+def episode_label(video) -> str:
+    if video is None:
+        return ""
+    code = episode_code(video)
+    if video.title and video.title != code:
+        return f"{code} · {video.title}"
+    return code
+
+
 def release_date(value: str) -> str:
     return value[:10] if value else ""
 

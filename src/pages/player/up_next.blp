@@ -1,0 +1,92 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $ChelseaUpNext : Gtk.Box {
+  styles [
+    "cine-surface",
+    "up-next"
+  ]
+
+  spacing: 12;
+  visible: false;
+
+  Adw.Clamp thumbnail_clamp {
+    maximum-size: 128;
+    tightening-threshold: 128;
+    valign: center;
+
+    child: Gtk.AspectFrame {
+      ratio: 1.778;
+      obey-child: false;
+
+      child: Gtk.Picture thumbnail {
+        styles [
+          "up-next-thumbnail"
+        ]
+
+        width-request: 128;
+        content-fit: cover;
+        can-shrink: true;
+        overflow: hidden;
+      };
+    };
+  }
+
+  Gtk.Box {
+    orientation: vertical;
+    spacing: 2;
+    valign: center;
+    hexpand: true;
+
+    Gtk.Label code_label {
+      styles [
+        "caption-heading",
+        "dimmed"
+      ]
+
+      xalign: 0.0;
+    }
+
+    Gtk.Label title_label {
+      styles [
+        "heading"
+      ]
+
+      xalign: 0.0;
+      ellipsize: end;
+      max-width-chars: 22;
+    }
+  }
+
+  Gtk.Overlay {
+    valign: center;
+
+    child: Gtk.Button {
+      styles [
+        "circular",
+        "flat"
+      ]
+
+      icon-name: "cine-playback-start-symbolic";
+      tooltip-text: _("Play Now");
+      clicked => $on_play_clicked();
+    };
+
+    [overlay]
+    $ChelseaCountdownRing ring {
+      can-target: false;
+    }
+  }
+
+  Gtk.Button {
+    styles [
+      "circular",
+      "flat"
+    ]
+
+    valign: center;
+    icon-name: "window-close-symbolic";
+    tooltip-text: _("Cancel");
+    clicked => $on_cancel_clicked();
+  }
+}

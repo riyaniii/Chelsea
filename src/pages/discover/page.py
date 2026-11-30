@@ -7,6 +7,7 @@ from ...components import Grid
 from ...components.dropdowns import make_shrinkable
 from ...components.formats import type_title
 from ...integrations import models
+from ...integrations.jellyfin import is_jellyfin
 
 ALL_GENRES = _("All Genres")
 
@@ -29,7 +30,9 @@ class DiscoverPage(Adw.Bin):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         make_shrinkable(self.type_dropdown, self.catalog_dropdown, self.genre_dropdown)
-        self.integration = Gio.Application.get_default().integration
+        app = Gio.Application.get_default()
+        self.stremio = app.stremio
+        self.jellyfin = app.jellyfin
         self.store = Gio.ListStore(item_type=models.Meta)
         self.grid.bind_model(self.store)
         self.types = []
@@ -40,8 +43,9 @@ class DiscoverPage(Adw.Bin):
         self.load_task = None
         self.exhausted = False
 
-        self.integration.connect("notify::addons-revision", lambda *args: self.refresh_types())
-        self.integration.connect("notify::ready", lambda *args: self.refresh_types())
+        self.stremio.connect("notify::addons-revision", lambda *args: self.refresh_types())
+        self.stremio.connect("notify::ready", lambda *args: self.refresh_types())
+        self.jellyfin.connect("notify::ready", lambda *args: self.refresh_types())
         self.refresh_types()
 
     @property
@@ -59,10 +63,13 @@ class DiscoverPage(Adw.Bin):
         return ""
 
     def refresh_types(self):
-        if not self.integration.ready:
+        if not self.stremio.ready:
             return
         self.updating = True
-        self.types = self.integration.catalogTypes()
+        self.types = self.stremio.catalogTypes()
+        for meta_type in self.jellyfin.catalogTypes():
+            if meta_type not in self.types:
+                self.types.append(meta_type)
         self.type_dropdown.set_model(string_list([type_title(item) for item in self.types]))
         self.type_dropdown.set_selected(0)
         self.updating = False
@@ -72,7 +79,8 @@ class DiscoverPage(Adw.Bin):
         index = self.type_dropdown.get_selected()
         meta_type = self.types[index] if 0 <= index < len(self.types) else None
         self.updating = True
-        self.catalogs = [catalog for catalog in self.integration.browseCatalogs() if catalog.type == meta_type]
+        catalogs = self.stremio.browseCatalogs() + self.jellyfin.browseCatalogs()
+        self.catalogs = [catalog for catalog in catalogs if catalog.type == meta_type]
         labels = [f"{catalog.title} ({catalog.source_name})" for catalog in self.catalogs]
         self.catalog_dropdown.set_model(string_list(labels))
         self.catalog_dropdown.set_selected(0)
@@ -92,7 +100,7 @@ class DiscoverPage(Adw.Bin):
         self.reload()
 
     def select_catalog(self, key: str):
-        for catalog in self.integration.browseCatalogs():
+        for catalog in self.stremio.browseCatalogs() + self.jellyfin.browseCatalogs():
             if catalog.key != key:
                 continue
             if catalog.type in self.types:
@@ -122,7 +130,8 @@ class DiscoverPage(Adw.Bin):
     async def load_page(self):
         catalog = self.catalog
         try:
-            metas = await self.integration.getCatalog(catalog, skip=self.store.get_n_items(), genre=self.genre)
+            integration = self.jellyfin if is_jellyfin(catalog.base_url) else self.stremio
+            metas = await integration.getCatalog(catalog, skip=self.store.get_n_items(), genre=self.genre)
         except asyncio.CancelledError:
             raise
         except Exception as error:

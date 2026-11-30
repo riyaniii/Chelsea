@@ -1,5 +1,6 @@
 <p align="center"><img src="data/icons/hicolor/scalable/apps/io.github.riyaniii.Chelsea.svg">
 <h1 align="center">Chelsea</h1>
+<p align="center">A home for your shows.</p>
 
 Chelsea lets you discover and watch movies and series from your Stremio addons, with a beautiful libadwaita UI and a built-in player.
 (If anyone can make a better app icon please hit me up)
@@ -7,11 +8,12 @@ Chelsea lets you discover and watch movies and series from your Stremio addons, 
 
 - A beautiful libadwaita UI that works on desktops, tablets and phones
 - Catalogs, search and title pages from any Stremio addon
-- A built-in mpv player with subtitles, chapters and seek bar previews
+- A built-in mpv player with subtitles, chapters, seek bar previews and skip intro
+- Up Next, content advisories and a pause screen while you watch
 - Torrent streaming built in
-- Downloads for offline viewing
+- Downloads with a queue, and a Stash of everything you downloaded, organised by a built-in Jellyfin server
 
-Chelsea connects with [Stremio](https://www.stremio.com) and its addons, streams torrents with [Nuvio Engine](https://github.com/NuvioMedia/nuvio-engine), and plays everything with [mpv](https://mpv.io). The player is inspired by [Cine](https://github.com/diegopvlk/Cine).
+Chelsea connects with [Stremio](https://www.stremio.com) and its addons, streams torrents with [Nuvio Engine](https://github.com/NuvioMedia/nuvio-engine), organises downloads with [Jellyfin](https://jellyfin.org), and plays everything with [mpv](https://mpv.io). The player is inspired by [Cine](https://github.com/diegopvlk/Cine).
 
 <p align="start">
   <a href="https://www.buymeacoffee.com/riyanparvez">

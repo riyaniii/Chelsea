@@ -23,6 +23,58 @@ template $ChelseaPreferencesDialog : Adw.PreferencesDialog {
         title: _("Use Discrete GPU");
         subtitle: _("Play video on the NVIDIA graphics card, which uses more battery. Applies after restarting Chelsea");
       }
+
+      Adw.SwitchRow resize_window_row {
+        title: _("Resize Window to Video");
+        subtitle: _("Fit the window to the video when it starts playing");
+      }
+    }
+
+    Adw.PreferencesGroup {
+      title: _("Playing");
+
+      Adw.ComboRow autoplay_row {
+        title: _("Play Button");
+        subtitle: _("What happens when you press play on a title");
+
+        model: Gtk.StringList {
+          strings [
+            _("Show Streams"),
+            _("Play First Stream"),
+            _("Play Matching Stream")
+          ]
+        };
+      }
+
+      Adw.EntryRow autoplay_pattern_row {
+        title: _("Stream Name Pattern");
+        show-apply-button: true;
+        apply => $on_pattern_applied();
+      }
+
+      Adw.SwitchRow instant_resume_row {
+        title: _("Resume With Last Stream");
+        subtitle: _("Start the stream you used last right away when resuming");
+      }
+
+      Adw.SwitchRow skip_segments_row {
+        title: _("Skip Intros and Credits");
+        subtitle: _("Look up skip times on IntroDB");
+      }
+
+      Adw.SwitchRow advisories_row {
+        title: _("Content Advisories");
+        subtitle: _("Show the IMDb parents guide when a video starts");
+      }
+    }
+
+    Adw.PreferencesGroup {
+      title: _("Audio");
+
+      Adw.SwitchRow passthrough_row {
+        title: _("Audio Passthrough");
+        subtitle: _("Send surround sound untouched to a receiver or TV. Leave off if you hear no sound");
+      }
     }
 
     Adw.PreferencesGroup {
@@ -144,10 +196,27 @@ template $ChelseaPreferencesDialog : Adw.PreferencesDialog {
     icon-name: "avatar-default-symbolic";
 
     Adw.PreferencesGroup {
-      Adw.Avatar account_avatar {
-        size: 128;
-        show-initials: true;
+      Gtk.Overlay {
         halign: center;
+
+        child: Adw.Avatar account_avatar {
+          size: 128;
+          show-initials: true;
+        };
+
+        [overlay]
+        Gtk.MenuButton {
+          styles [
+            "circular",
+            "cutout-button"
+          ]
+
+          halign: end;
+          valign: end;
+          icon-name: "document-edit-symbolic";
+          tooltip-text: _("Change Picture");
+          menu-model: picture_menu;
+        }
       }
     }
 
@@ -193,6 +262,20 @@ template $ChelseaPreferencesDialog : Adw.PreferencesDialog {
         title: _("Sign Out");
         activated => $on_sign_out_activated();
       }
+    }
+  }
+}
+
+menu picture_menu {
+  section {
+    item {
+      label: _("Choose Image…");
+      action: "account.choose-picture";
+    }
+
+    item {
+      label: _("Remove Picture");
+      action: "account.remove-picture";
     }
   }
 }

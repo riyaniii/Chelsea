@@ -64,6 +64,12 @@
   opacity: 0.85;
 }
 
+.hero-links link {
+  color: inherit;
+  text-decoration: underline;
+  text-shadow: none;
+}
+
 progressbar.white-progress,
 progressbar.white-progress > trough {
   min-width: 0;
@@ -87,6 +93,20 @@ progressbar.white-progress > trough > progress {
 
 .addon-tile {
   padding: 12px;
+}
+
+.download-poster {
+  border-radius: 6px;
+  background: alpha(currentColor, 0.06);
+}
+
+menubutton.cutout-button > button {
+  background-color: var(--dialog-bg-color);
+  box-shadow: 0 0 0 1px alpha(currentColor, 0.15);
+}
+
+menubutton.cutout-button > button:hover {
+  background-color: color-mix(in srgb, var(--dialog-bg-color) 88%, currentColor);
 }
 
 .addon-logo {
@@ -152,13 +172,28 @@ progressbar.white-progress > trough > progress {
   text-shadow: 0px 1px 6px rgba(0, 0, 0, 0.5);
 }
 
-.hero-content button:not(.suggested-action) {
+.hero-content button:not(.hero-play) {
   color: white;
   background-color: rgba(255, 255, 255, 0.18);
 }
 
-.hero-content button:not(.suggested-action):hover {
+.hero-content button:not(.hero-play):hover {
   background-color: rgba(255, 255, 255, 0.26);
+}
+
+.hero-content button.hero-play {
+  color: rgb(5, 5, 6);
+  background-color: white;
+  text-shadow: none;
+  -gtk-icon-shadow: none;
+}
+
+.hero-content button.hero-play:hover {
+  background-color: rgba(255, 255, 255, 0.85);
+}
+
+.hero-content button.hero-play:active {
+  background-color: rgba(255, 255, 255, 0.72);
 }
 
 .hero-header {
@@ -231,12 +266,12 @@ window:backdrop .player scale {
   opacity: 0.66;
 }
 
-.player button:hover:not(.close):not(.maximize):not(.minimize):not(.pill):not(.suggested-action):not(:checked),
-.player menubutton button:checked:not(.close):not(.maximize):not(.minimize):not(.pill):not(.suggested-action):not(.toggle-mute) {
+.player .osd button:hover:not(.close):not(.maximize):not(.minimize):not(.pill):not(.suggested-action):not(:checked),
+.player .osd menubutton button:checked:not(.close):not(.maximize):not(.minimize):not(.pill):not(.suggested-action):not(.toggle-mute) {
   background: rgb(from currentColor r g b / calc(alpha * 0.2));
 }
 
-.player button:active:not(.close):not(.maximize):not(.minimize):not(.pill):not(.suggested-action):not(:checked) {
+.player .osd button:active:not(.close):not(.maximize):not(.minimize):not(.pill):not(.suggested-action):not(:checked) {
   background-color: rgb(from currentColor r g b / calc(alpha * 0.3));
 }
 
@@ -269,6 +304,80 @@ window:backdrop .player scale {
   color: white;
   border-radius: 50%;
   padding: 10px;
+}
+
+.player .cine-surface {
+  border: 1px solid color-mix(in srgb, var(--popover-bg-color) 96%, currentColor);
+  background: var(--popover-bg-color);
+  color: var(--popover-fg-color);
+  box-shadow: 0px 1px 4px rgba(0, 0, 0, 0.33);
+  text-shadow: none;
+  -gtk-icon-shadow: none;
+  border-radius: 12px;
+}
+
+.player button.cine-surface {
+  border-radius: 9999px;
+  padding: 6px 16px;
+}
+
+.player button.cine-surface:hover {
+  background: color-mix(in srgb, var(--popover-bg-color) 90%, currentColor);
+}
+
+.player .up-next {
+  padding: 8px 8px 8px 8px;
+}
+
+.player .up-next-thumbnail {
+  border-radius: 7px;
+}
+
+.player .advisory {
+  color: white;
+  text-shadow: 0px 1px 6px rgba(0, 0, 0, 0.6);
+}
+
+.player .advisory-line {
+  background: white;
+  border-radius: 2px;
+  min-width: 3px;
+}
+
+.player .pause-screen {
+  background: linear-gradient(90deg,
+    rgba(0, 0, 0, 0.85) 0%,
+    rgba(0, 0, 0, 0.45) 48%,
+    rgba(0, 0, 0, 0) 100%);
+}
+
+.player .pause-kicker {
+  color: #b8b8b8;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.player .pause-title {
+  color: white;
+  font-size: 44px;
+  font-weight: 800;
+}
+
+.player .pause-episode-info {
+  color: #d1d5db;
+  font-size: 19px;
+  font-weight: 500;
+}
+
+.player .pause-episode-title {
+  color: white;
+  font-size: 27px;
+  font-weight: 700;
+}
+
+.player .pause-description {
+  color: #d6d6d6;
+  font-size: 17px;
 }
 
 .player .status-text {

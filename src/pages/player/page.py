@@ -1,15 +1,21 @@
 import asyncio
 from gettext import gettext as _
 
-from gi.repository import Adw, Gdk, Gio, GLib, Gtk
+from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk
 
 from ...languages import code_list
 from ...components.formats import duration_text, episode_code, rate_text
+from ...components.hero import HeroLogo
 from ...integrations import EngineError, models
+from ...integrations.jellyfin import is_jellyfin
+from .advisory import AdvisoryOverlay, content_warnings
 from .bindings import MOUSE_BUTTONS, build_bindings, key_combo, nonrepeatable_keys
 from .options import OptionsButton
+from .segments import chapter_segments, introdb_segments
 from .thumbnail import ThumbPreview
-from .video import MpvVideo, hwdec_option
+from .up_next import UpNext
+from .video import PASSTHROUGH_CODECS, MpvVideo, hwdec_option
+from .window_size import animate_window_size, video_shaped_size
 
 HIDE_UI_S = 2
 SAVE_INTERVAL_S = 10
@@ -20,6 +26,11 @@ MAX_ADDON_SUBTITLES = 60
 THUMB_WIDTH = 200
 THUMB_SIZE = 168
 MAX_VOLUME = 150
+END_MARGIN_S = 10
+MAX_RELOADS = 3
+MAX_FALLBACKS = 3
+UP_NEXT_LEAD_S = 30
+PAUSE_SCREEN_S = 5
 
 
 def track_label(track: dict) -> str:
@@ -28,6 +39,12 @@ def track_label(track: dict) -> str:
     if track.get("codec"):
         label = f"{label} ({track['codec']})" if label else track["codec"]
     return label or _("Track {}").format(track.get("id"))
+
+
+def stream_key(stream: models.Stream) -> str:
+    if stream.info_hash:
+        return f"{stream.info_hash}:{stream.file_index}"
+    return stream.url
 
 
 def click_delay_ms() -> int:
@@ -72,6 +89,17 @@ class PlayerPage(Adw.NavigationPage):
     video_progress_scale = Gtk.Template.Child()
     time_elapsed_label = Gtk.Template.Child()
     time_total_label = Gtk.Template.Child()
+    opening_logo = Gtk.Template.Child()
+    advisory_overlay = Gtk.Template.Child()
+    skip_button = Gtk.Template.Child()
+    skip_content = Gtk.Template.Child()
+    up_next = Gtk.Template.Child()
+    pause_screen = Gtk.Template.Child()
+    pause_logo = Gtk.Template.Child()
+    pause_title = Gtk.Template.Child()
+    pause_episode_info = Gtk.Template.Child()
+    pause_episode_title = Gtk.Template.Child()
+    pause_description = Gtk.Template.Child()
 
     def __init__(self, meta: models.Meta, video: models.Video | None, video_id: str,
                  stream: models.Stream, from_start: bool = False, **kwargs):
@@ -80,7 +108,7 @@ class PlayerPage(Adw.NavigationPage):
         app = Gio.Application.get_default()
         self.app = app
         self.settings = app.settings
-        self.integration = app.integration
+        self.integration = app.jellyfin if is_jellyfin(meta.id) else app.stremio
         self.engine = app.engine
         self.meta = meta
         self.video = video
@@ -100,11 +128,25 @@ class PlayerPage(Adw.NavigationPage):
         self.closed = False
         self.switching = False
         self.stream_id = ""
+        self.reloads = 0
+        self.reload_position = 0.0
+        self.window_fitted = False
+        self.resize_animations = []
+        self.memory = app.playback_memory
+        self.segments = []
+        self.segments_from_introdb = False
+        self.current_segment = None
+        self.up_next_done = False
+        self.advisory_done = False
+        self.fallbacks = 0
+        self.tried_streams = set()
         self.task = None
         self.hide_source = 0
         self.status_source = 0
         self.save_source = 0
         self.space_source = 0
+        self.pause_source = 0
+        self.pause_ready = False
         self.inhibit_cookie = 0
         self.window = None
         self.window_handlers = []
@@ -141,6 +183,9 @@ class PlayerPage(Adw.NavigationPage):
             options["alang"] = self.settings.get_string("audio-language")
         if self.settings.get_string("subtitle-language"):
             options["slang"] = self.settings.get_string("subtitle-language")
+        if self.settings.get_boolean("audio-passthrough"):
+            options["audio_spdif"] = PASSTHROUGH_CODECS
+        options.update(self.remembered_tracks())
         self.video_widget = MpvVideo(**options)
         self.video_widget.connect("property-changed", self.on_property_changed)
         self.video_widget.connect("end-file", self.on_end_file)
@@ -164,12 +209,30 @@ class PlayerPage(Adw.NavigationPage):
                        self.video_tracks_menu_btn, self.chapters_menu_btn, self.options_menu_btn):
             button.connect("notify::active", self.on_menu_active_changed)
 
+        self.logo_task = app.images.startThumbnail(meta, "logo", "logo_paintable")
+        meta.bind_property("logo-paintable", self.opening_logo, "paintable",
+                           GObject.BindingFlags.SYNC_CREATE)
+        meta.bind_property("logo-paintable", self.pause_logo, "paintable",
+                           GObject.BindingFlags.SYNC_CREATE)
         self.connect("shown", self.on_shown)
-        self.connect("hiding", self.on_hiding)
         self.update_titles()
         self.update_track_menus()
         self.update_volume_icon()
         self.set_status(_("Opening Stream"))
+
+    def remembered_tracks(self) -> dict:
+        if not self.tracked:
+            return {}
+        options = {}
+        audio = self.memory.track(self.meta.id, "audio")
+        subtitle = self.memory.track(self.meta.id, "subtitle")
+        if audio:
+            options["alang"] = audio
+        if subtitle == "no":
+            options["sid"] = "no"
+        elif subtitle:
+            options["slang"] = subtitle
+        return options
 
     def setup_actions(self):
         self.actions = Gio.SimpleActionGroup()
@@ -250,6 +313,7 @@ class PlayerPage(Adw.NavigationPage):
         self.started = True
         self.window = self.get_root()
         self.window.add_controller(self.keys)
+        self.popped_handler = self.window.main_nav_view.connect("popped", self.on_popped)
         self.window_handlers = [
             self.window.connect("notify::fullscreened", self.on_window_fullscreen_changed),
             self.window.connect("notify::is-active", self.on_window_active_changed),
@@ -263,10 +327,17 @@ class PlayerPage(Adw.NavigationPage):
         self.show_ui()
         self.grab_focus()
 
-    def on_hiding(self, page):
+    def on_popped(self, nav_view, page):
+        if page is self:
+            nav_view.disconnect(self.popped_handler)
+            self.close_player()
+
+    def close_player(self):
         if self.closed:
             return
         self.closed = True
+        self.up_next.close()
+        self.app.images.stopThumbnail(self.meta, self.logo_task, "logo_paintable")
         self.save_progress()
         if self.app.player_page is self:
             self.app.player_page = None
@@ -280,7 +351,7 @@ class PlayerPage(Adw.NavigationPage):
                 self.window.unfullscreen()
             self.window.set_cursor(None)
         self.set_inhibit(False)
-        for name in ("hide_source", "status_source", "save_source", "space_source"):
+        for name in ("hide_source", "status_source", "save_source", "space_source", "pause_source"):
             source = getattr(self, name)
             if source:
                 GLib.source_remove(source)
@@ -325,14 +396,81 @@ class PlayerPage(Adw.NavigationPage):
         except asyncio.CancelledError:
             raise
         except Exception as error:
-            self.set_error(_("Could Not Play This Stream"), str(error))
+            self.stream_failed(str(error))
             return
         start = self.resume_position()
         self.set_status(_("Loading"))
         self.url = url
+        self.window_fitted = False
         self.video_widget.play(url, start=start, headers=self.stream.headers)
         self.thumb_loaded = False
+        asyncio.create_task(self.load_segments())
         await self.add_addon_subtitles()
+
+    def imdb_id(self) -> str:
+        if self.meta.imdb_id:
+            return self.meta.imdb_id
+        return self.meta.id if self.meta.id.startswith("tt") else ""
+
+    async def load_segments(self):
+        self.segments = []
+        self.segments_from_introdb = False
+        if not self.settings.get_boolean("skip-segments"):
+            return
+        season = self.video.season if self.video is not None else 0
+        episode = self.video.episode if self.video is not None else 0
+        found = await introdb_segments(self.imdb_id(), season, episode)
+        if found:
+            self.segments = found
+            self.segments_from_introdb = True
+        else:
+            self.use_chapter_segments()
+
+    def use_chapter_segments(self):
+        if self.segments_from_introdb or not self.settings.get_boolean("skip-segments"):
+            return
+        self.segments = chapter_segments(self.chapters, self.duration)
+
+    async def show_advisory(self):
+        self.advisory_done = True
+        if not self.settings.get_boolean("content-advisories"):
+            return
+        warnings = await content_warnings(self.imdb_id())
+        if warnings and not self.closed:
+            await self.advisory_overlay.show_warnings(warnings)
+
+    def remember_stream(self):
+        if self.tracked and self.settings.get_boolean("instant-resume"):
+            self.memory.remember_stream(self.meta.id, self.video_id, self.stream)
+
+    def stream_failed(self, detail: str):
+        self.memory.forget_stream(self.meta.id)
+        if self.fallbacks < MAX_FALLBACKS and self.tracked:
+            self.fallbacks += 1
+            self.task = asyncio.create_task(self.try_next_stream(detail))
+        else:
+            self.set_error(_("Could Not Play This Stream"), detail)
+
+    async def try_next_stream(self, detail: str):
+        self.tried_streams.add(stream_key(self.stream))
+        self.video_widget.command("stop")
+        self.stop_stream()
+        self.set_status(_("Trying Another Stream"))
+        stream = await self.next_stream()
+        if stream is None:
+            self.set_error(_("Could Not Play This Stream"), detail)
+            return
+        self.stream = stream
+        await self.start()
+
+    async def next_stream(self) -> models.Stream | None:
+        async for source, streams in self.integration.iterStreams(self.meta.type, self.video_id):
+            for stream in streams:
+                if stream.is_external or stream_key(stream) in self.tried_streams:
+                    continue
+                if stream.source_id == self.stream.source_id:
+                    return stream
+        return None
 
     async def resolve_url(self) -> str:
         stream = self.stream
@@ -441,6 +579,12 @@ class PlayerPage(Adw.NavigationPage):
         self.video = video
         self.video_id = video.id
         self.position = self.duration = self.last_saved = 0.0
+        self.reloads = 0
+        self.fallbacks = 0
+        self.tried_streams = set()
+        self.up_next_done = False
+        self.up_next.close()
+        self.skip_button.set_visible(False)
         self.update_titles()
         self.app.mpris.update()
         self.update_progress(0)
@@ -595,8 +739,27 @@ class PlayerPage(Adw.NavigationPage):
     def on_playback_restart(self, widget):
         if self.opening:
             print(f"player: hwdec {widget.get('hwdec-current', 'unknown') or 'no'}")
+            self.remember_stream()
+            if not self.advisory_done:
+                asyncio.create_task(self.show_advisory())
         self.opening = False
         self.update_status()
+        self.fit_window()
+
+    def fit_window(self):
+        if self.window_fitted or self.window is None or not self.settings.get_boolean("resize-window"):
+            return
+        self.window_fitted = True
+        width = self.video_widget.get("dwidth", 0)
+        height = self.video_widget.get("dheight", 0)
+        if width <= 0 or height <= 0:
+            return
+        self.resize_window(*video_shaped_size(self.window, width, height))
+
+    def resize_window(self, width: int, height: int):
+        for animation in self.resize_animations:
+            animation.skip()
+        self.resize_animations = animate_window_size(self.window, width, height)
 
     def on_status_tick(self):
         if self.status_stack.get_visible() and not self.failed:
@@ -671,11 +834,13 @@ class PlayerPage(Adw.NavigationPage):
         if name == "time-pos" and value is not None:
             self.position = value
             self.update_progress(value)
+            self.update_skip(value)
         elif name == "duration" and value:
             if not self.thumb_loaded:
                 self.thumb_loaded = True
                 GLib.timeout_add(500, self.setup_thumbnails)
             self.update_duration(value)
+            self.use_chapter_segments()
         elif name == "pause":
             self.on_pause_changed(bool(value))
         elif name == "paused-for-cache":
@@ -693,6 +858,7 @@ class PlayerPage(Adw.NavigationPage):
         elif name == "chapter-list":
             self.chapters = sorted(value or [], key=lambda chapter: chapter.get("time", 0))
             self.update_chapters_menu()
+            self.use_chapter_segments()
         elif name == "chapter":
             self.sync_chapter_state()
         elif name in ("aid", "sid", "vid"):
@@ -713,22 +879,84 @@ class PlayerPage(Adw.NavigationPage):
         elif name == "fullscreen":
             self.sync_fullscreen(bool(value))
         elif name == "eof-reached" and value:
-            self.position = self.duration
-            self.save_progress()
-            index = self.episode_index()
-            if index is not None and index + 1 < len(self.episodes):
-                self.play_episode(1)
-            else:
-                self.show_ui(stay=True)
+            self.on_end_reached()
+
+    def on_end_reached(self):
+        if self.duration - self.position > END_MARGIN_S:
+            self.reload_stream()
+            return
+        self.position = self.duration
+        self.save_progress()
+        index = self.episode_index()
+        if index is not None and index + 1 < len(self.episodes):
+            self.play_episode(1)
+        else:
+            self.show_ui(stay=True)
+
+    def reload_stream(self):
+        if self.position - self.reload_position < END_MARGIN_S:
+            self.reloads += 1
+        else:
+            self.reloads = 1
+        self.reload_position = self.position
+        if self.reloads > MAX_RELOADS:
+            self.stream_failed(_("The stream keeps stopping at this point"))
+            return
+        self.set_status(_("Reconnecting"))
+        self.video_widget.play(self.url, start=self.position, headers=self.stream.headers)
+
+    def next_episode(self) -> models.Video | None:
+        index = self.episode_index()
+        if index is not None and index + 1 < len(self.episodes):
+            return self.episodes[index + 1]
+        return None
+
+    def update_skip(self, position: float):
+        segment = None
+        for item in self.segments:
+            if item.contains(position):
+                segment = item
+        if self.should_show_up_next(position, segment):
+            self.show_up_next()
+        if segment is not None and segment.kind == "credits" and self.up_next.get_visible():
+            segment = None
+        self.current_segment = segment
+        self.skip_button.set_visible(segment is not None)
+        if segment is not None:
+            self.skip_content.set_label(segment.label)
+
+    def should_show_up_next(self, position: float, segment) -> bool:
+        if self.up_next_done or self.next_episode() is None or self.duration <= UP_NEXT_LEAD_S * 2:
+            return False
+        if segment is not None and segment.kind == "credits":
+            return True
+        has_credits = any(item.kind == "credits" for item in self.segments)
+        return not has_credits and self.duration - position <= UP_NEXT_LEAD_S
+
+    def show_up_next(self):
+        self.up_next_done = True
+        self.up_next.start(self.next_episode())
+
+    @Gtk.Template.Callback()
+    def on_up_next_play(self, up_next):
+        self.play_episode(1)
+
+    @Gtk.Template.Callback()
+    def on_skip_clicked(self, button):
+        if self.current_segment is not None:
+            self.video_widget.command("seek", str(self.current_segment.end), "absolute")
+            self.skip_button.set_visible(False)
 
     def on_pause_changed(self, paused: bool):
-        if not paused and self.video_widget.get("eof-reached", False):
+        at_end = self.duration - self.position <= END_MARGIN_S
+        if not paused and at_end and self.video_widget.get("eof-reached", False):
             self.video_widget.command("seek", "0", "absolute")
             self.skip_pause_changes = 0
         if self.skip_pause_changes > 0:
             self.skip_pause_changes -= 1
             return
         self.paused = paused
+        self.restart_pause_screen()
         self.app.mpris.update()
         self.set_inhibit(not paused)
         self.update_play_pause(paused)
@@ -737,6 +965,48 @@ class PlayerPage(Adw.NavigationPage):
             self.save_progress()
         else:
             self.hide_ui_timeout()
+
+    def restart_pause_screen(self):
+        self.pause_ready = False
+        if self.pause_source:
+            GLib.source_remove(self.pause_source)
+            self.pause_source = 0
+        if self.paused and not self.opening and not self.failed and self.duration > 0:
+            self.pause_source = GLib.timeout_add_seconds(PAUSE_SCREEN_S, self.on_pause_screen_ready)
+        self.update_pause_screen()
+
+    def on_pause_screen_ready(self):
+        self.pause_source = 0
+        self.pause_ready = True
+        self.fill_pause_screen()
+        self.hide_ui()
+        return GLib.SOURCE_REMOVE
+
+    def fill_pause_screen(self):
+        self.pause_title.set_label(self.meta.name)
+        self.pause_title.set_visible(self.meta.logo_paintable is None)
+        has_episode = self.video is not None and (self.video.season or self.video.episode)
+        if has_episode:
+            self.pause_episode_info.set_label(_("S{season} E{episode}").format(
+                season=self.video.season, episode=self.video.episode))
+        self.pause_episode_info.set_visible(bool(has_episode))
+        episode_title = self.video.title if self.video is not None else ""
+        self.pause_episode_title.set_label(episode_title)
+        self.pause_episode_title.set_visible(bool(episode_title))
+        description = (self.video.overview if self.video is not None else "") or self.meta.description
+        self.pause_description.set_label(description)
+        self.pause_description.set_visible(bool(description))
+
+    def update_pause_screen(self):
+        menus = (self.volume_menu_btn, self.subtitles_menu_btn, self.audio_tracks_menu_btn,
+                 self.video_tracks_menu_btn, self.chapters_menu_btn, self.options_menu_btn)
+        visible = (
+            self.pause_ready
+            and not self.revealer_ui.get_reveal_child()
+            and not self.opening
+            and not any(button.get_active() for button in menus)
+        )
+        self.pause_screen.set_reveal_child(visible)
 
     def on_volume_property(self, value: float):
         volume = int(value)
@@ -751,7 +1021,7 @@ class PlayerPage(Adw.NavigationPage):
 
     def on_end_file(self, widget, reason):
         if reason == "4" and not self.switching:
-            self.set_error(_("Playback Failed"), _("The stream could not be decoded"))
+            self.stream_failed(_("The stream could not be decoded"))
 
     def on_message(self, widget, name):
         if name == "next-episode":
@@ -825,9 +1095,22 @@ class PlayerPage(Adw.NavigationPage):
     def on_track_selected(self, action, value):
         action.set_state(value)
         prop = {"audio": "aid", "subtitle": "sid", "video": "vid"}[action.get_name()]
+        self.remember_track_choice(action.get_name(), value.get_string())
         if prop == "sid" and value.get_string() != "no":
             self.video_widget.set("sub-visibility", True)
         self.video_widget.set(prop, value.get_string())
+
+    def remember_track_choice(self, kind: str, track_id: str):
+        if not self.tracked or kind not in ("audio", "subtitle"):
+            return
+        if track_id == "no":
+            self.memory.remember_track(self.meta.id, kind, "no")
+            return
+        track_type = "audio" if kind == "audio" else "sub"
+        for track in self.tracks:
+            if str(track.get("id")) == track_id and track.get("type") == track_type and track.get("lang"):
+                self.memory.remember_track(self.meta.id, kind, track["lang"])
+                return
 
     def update_volume_icon(self):
         volume = self.volume_scale_adj.get_value()
@@ -849,6 +1132,7 @@ class PlayerPage(Adw.NavigationPage):
         if self.window is not None:
             self.window.set_cursor(None)
         self.revealer_ui.set_reveal_child(True)
+        self.update_pause_screen()
         if stay:
             self.cancel_hide()
         else:
@@ -868,7 +1152,7 @@ class PlayerPage(Adw.NavigationPage):
         menus = (self.volume_menu_btn, self.subtitles_menu_btn, self.audio_tracks_menu_btn,
                  self.video_tracks_menu_btn, self.chapters_menu_btn, self.options_menu_btn)
         active_or_hover = (
-            self.paused
+            (self.paused and not self.pause_ready)
             or self.failed
             or self.motion_controls.props.contains_pointer
             or self.motion_header.props.contains_pointer
@@ -878,11 +1162,13 @@ class PlayerPage(Adw.NavigationPage):
             return GLib.SOURCE_REMOVE
         self.revealer_ui.set_reveal_child(False)
         self.hide_time_tooltip()
+        self.update_pause_screen()
         if self.window is not None and self.window.is_fullscreen() and self.window.get_visible_dialog() is None:
             self.window.set_cursor(Gdk.Cursor.new_from_name("none"))
         return GLib.SOURCE_REMOVE
 
     def on_menu_active_changed(self, button, pspec):
+        self.update_pause_screen()
         if not button.get_active():
             self.hide_ui_timeout()
 
@@ -894,7 +1180,7 @@ class PlayerPage(Adw.NavigationPage):
         position = (round(x), round(y))
         if self.last_motion != position and not self.click_holding:
             self.last_motion = position
-            self.show_ui(stay=self.paused)
+            self.show_ui(stay=self.paused and not self.pause_ready)
 
 
     def toggle_pause(self):

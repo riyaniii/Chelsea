@@ -1,0 +1,39 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $ChelseaCropDialog : Adw.Dialog {
+  title: _("Crop Picture");
+  content-width: 520;
+  content-height: 520;
+
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {
+      show-start-title-buttons: false;
+      show-end-title-buttons: false;
+
+      [start]
+      Gtk.Button {
+        label: _("Cancel");
+        clicked => $on_cancel_clicked();
+      }
+
+      [end]
+      Gtk.Button {
+        styles [
+          "suggested-action"
+        ]
+
+        label: _("Select");
+        clicked => $on_select_clicked();
+      }
+    }
+
+    content: $ChelseaCropArea crop_area {
+      margin-start: 12;
+      margin-end: 12;
+      margin-top: 12;
+      margin-bottom: 12;
+    };
+  };
+}

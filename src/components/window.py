@@ -59,6 +59,7 @@ class ChelseaWindow(Adw.ApplicationWindow):
         self.create_action(actions.show_meta, parameter_type="(ss)")
         self.create_action(actions.play_meta, parameter_type="(ss)")
         self.create_action(actions.show_catalog)
+        self.create_action(actions.search_for)
         self.create_action(actions.switch_page)
         self.create_action(actions.show_toast)
         self.create_action(actions.open_uri)

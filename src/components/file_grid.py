@@ -19,17 +19,12 @@ class FileCell(Gtk.Box):
                          width_request=CELL_WIDTH, css_classes=["file-cell"])
         self.grid = grid
         self.position = 0
-        self.handlers = []
 
         self.icon = Gtk.Image(pixel_size=ICON_SIZE, css_classes=["file-icon"])
-        self.progress = Gtk.ProgressBar(visible=False, margin_start=12, margin_end=12)
         self.name = Gtk.Label(wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR, lines=3,
                               ellipsize=Pango.EllipsizeMode.MIDDLE, justify=Gtk.Justification.CENTER,
                               width_chars=12, max_width_chars=12)
-        self.caption = Gtk.Label(visible=False, css_classes=["dimmed", "caption", "numeric"],
-                                 wrap=True, justify=Gtk.Justification.CENTER,
-                                 width_chars=12, max_width_chars=12)
-        for widget in (self.icon, self.progress, self.name, self.caption):
+        for widget in (self.icon, self.name):
             self.append(widget)
 
         right_click = Gtk.GestureClick(button=Gdk.BUTTON_SECONDARY)
@@ -43,22 +38,6 @@ class FileCell(Gtk.Box):
         self.name.set_label(name)
         self.set_tooltip_text(name)
         self.icon.set_from_gicon(icon)
-
-    def show_status(self, caption: str = "", progress: float | None = None):
-        self.caption.set_label(caption)
-        self.caption.set_visible(bool(caption))
-        self.progress.set_visible(progress is not None)
-        if progress is not None:
-            self.progress.set_fraction(progress)
-
-    def watch(self, item: GObject.Object, signal: str, callback):
-        self.handlers.append((item, item.connect(signal, callback)))
-
-    def release(self):
-        for item, handler in self.handlers:
-            item.disconnect(handler)
-        self.handlers = []
-        self.show_status()
 
     def open_menu(self, x: float, y: float):
         menu = self.grid.prepare_menu(self.position)
@@ -90,7 +69,6 @@ class FileGrid(Adw.Bin):
         factory = Gtk.SignalListItemFactory()
         factory.connect("setup", lambda factory, list_item: list_item.set_child(FileCell(self)))
         factory.connect("bind", self.on_bind)
-        factory.connect("unbind", lambda factory, list_item: list_item.get_child().release())
         self.grid.set_factory(factory)
 
     def set_files(self, model: Gio.ListModel, bind_cell):

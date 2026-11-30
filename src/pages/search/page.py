@@ -5,6 +5,7 @@ from gi.repository import Adw, Gio, Gtk
 from ...components import Row, links
 from ...components.formats import catalog_title
 from ...components.link_dialog import dialog_for
+from ...integrations.jellyfin import is_jellyfin
 
 
 @Gtk.Template(resource_path='/io/github/riyaniii/Chelsea/pages/search/page.ui')
@@ -17,7 +18,9 @@ class SearchPage(Adw.Bin):
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
-        self.integration = Gio.Application.get_default().integration
+        app = Gio.Application.get_default()
+        self.stremio = app.stremio
+        self.jellyfin = app.jellyfin
         self.task = None
         self.query = ""
 
@@ -55,7 +58,7 @@ class SearchPage(Adw.Bin):
             return
 
         rows = []
-        for catalog in self.integration.searchCatalogs():
+        for catalog in self.jellyfin.searchCatalogs() + self.stremio.searchCatalogs():
             row = Row(catalog_title(catalog))
             row.catalog = catalog
             row.set_loading()
@@ -67,7 +70,8 @@ class SearchPage(Adw.Bin):
     async def search(self, query: str, rows: list):
         async def fill(row):
             try:
-                metas = await self.integration.search(row.catalog, query)
+                integration = self.jellyfin if is_jellyfin(row.catalog.base_url) else self.stremio
+                metas = await integration.search(row.catalog, query)
             except asyncio.CancelledError:
                 raise
             except Exception as error:

@@ -29,6 +29,7 @@
     <file>icons/heart-filled-symbolic.svg</file>
     <file>icons/heart-outline-thick-symbolic.svg</file>
     <file>icons/io.github.riyaniii.Kaori.svg</file>
+    <file>icons/drive-harddisk-symbolic.svg</file>
     <file>icons/library-symbolic.svg</file>
 
     <file>components/card.ui</file>
@@ -45,16 +46,23 @@
     <file>pages/addons/addon_row.ui</file>
     <file>pages/addons/page.ui</file>
     <file>pages/details/episode_row.ui</file>
+    <file>pages/details/fix_match_dialog.ui</file>
     <file>pages/details/page.ui</file>
     <file>pages/details/panel.ui</file>
     <file>pages/details/stream_card.ui</file>
     <file>pages/details/streams_view.ui</file>
     <file>pages/discover/page.ui</file>
+    <file>pages/downloads/download_row.ui</file>
+    <file>pages/downloads/downloading.ui</file>
     <file>pages/downloads/page.ui</file>
     <file>pages/home/page.ui</file>
     <file>pages/library/page.ui</file>
+    <file>pages/stash/page.ui</file>
     <file>pages/player/options.ui</file>
+    <file>pages/player/advisory.ui</file>
     <file>pages/player/page.ui</file>
+    <file>pages/player/up_next.ui</file>
+    <file>pages/preferences/crop_dialog.ui</file>
     <file>pages/preferences/dialog.ui</file>
     <file>pages/profiles/page.ui</file>
     <file>pages/search/page.ui</file>

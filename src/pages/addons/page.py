@@ -22,7 +22,7 @@ class AddonsPage(Adw.Bin):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         app = Gio.Application.get_default()
-        self.integration = app.integration
+        self.stremio = app.stremio
         self.images = app.images
         self.catalog = Gio.ListStore(item_type=models.Addon)
         self.catalog_task = None
@@ -30,7 +30,7 @@ class AddonsPage(Adw.Bin):
         self.filter = Gtk.CustomFilter.new(self.matches)
         self.available_filter = Gtk.CustomFilter.new(lambda addon: not addon.installed and self.matches(addon))
         self.sections = [
-            (_("Installed"), Gtk.FilterListModel(model=self.integration.addons, filter=self.filter)),
+            (_("Installed"), Gtk.FilterListModel(model=self.stremio.addons, filter=self.filter)),
             (_("Discover Addons"), Gtk.FilterListModel(model=self.catalog, filter=self.available_filter)),
         ]
         models_store = Gio.ListStore(item_type=Gio.ListModel)
@@ -38,7 +38,7 @@ class AddonsPage(Adw.Bin):
             models_store.append(model)
         self.list.set_model(Gtk.NoSelection(model=Gtk.FlattenListModel(model=models_store)))
 
-        self.integration.connect("notify::addons-revision", lambda *args: self.sync_installed())
+        self.stremio.connect("notify::addons-revision", lambda *args: self.sync_installed())
         self.connect("map", self.on_map)
 
     def on_map(self, widget):
@@ -55,7 +55,7 @@ class AddonsPage(Adw.Bin):
 
     async def load_catalog(self):
         try:
-            addons = await self.integration.getAddonCatalog()
+            addons = await self.stremio.getAddonCatalog()
         except Exception as error:
             self.toast(_("Could not load the addon catalog"))
             print(f"addon catalog: {error}")
@@ -66,7 +66,7 @@ class AddonsPage(Adw.Bin):
         GLib.idle_add(self.scroll_to_top)
 
     def sync_installed(self):
-        installed = {addon.transport_url for addon in self.integration.addons}
+        installed = {addon.transport_url for addon in self.stremio.addons}
         for addon in self.catalog:
             addon.installed = addon.transport_url in installed
         self.refilter()
@@ -90,7 +90,7 @@ class AddonsPage(Adw.Bin):
         if addon is not None:
             addon.busy = True
         try:
-            installed = await self.integration.installAddon(transport_url)
+            installed = await self.stremio.installAddon(transport_url)
         except Exception as error:
             self.toast(_("Could not install the addon: {}").format(error))
             return False
@@ -104,7 +104,7 @@ class AddonsPage(Adw.Bin):
     async def remove(self, addon):
         addon.busy = True
         try:
-            await self.integration.removeAddon(addon)
+            await self.stremio.removeAddon(addon)
         except Exception as error:
             self.toast(_("Could not remove the addon: {}").format(error))
             return

@@ -2,6 +2,7 @@ import asyncio
 import json
 import os
 import re
+import time
 import uuid
 from pathlib import Path
 
@@ -12,8 +13,10 @@ from .integrations import models
 from .integrations.endpoints import HEADERS
 
 CHUNK_SIZE = 256 * 1024
-PROGRESS_STEP = 4 * 1024 * 1024
-SAVED_FIELDS = ("id", "path", "url", "info_hash", "file_index", "trackers", "headers",
+UPDATE_INTERVAL_S = 0.5
+MAX_RUNNING = 2
+SAVED_FIELDS = ("id", "title", "subtitle", "poster", "meta_id", "meta_type", "video_id",
+                "path", "url", "info_hash", "file_index", "trackers", "headers",
                 "state", "size", "downloaded")
 
 
@@ -36,14 +39,25 @@ def unique_path(path: Path) -> Path:
     return candidate
 
 
-def file_name(meta, video, stream) -> str:
-    name = stream.filename
-    if not name:
-        name = f"{meta.name} {video.title}" if video is not None else meta.name
-    name = safe_name(name)
-    if "." not in name[-6:]:
-        name += ".mp4"
-    return name
+def file_extension(stream) -> str:
+    suffix = Path(stream.filename).suffix if stream.filename else ""
+    return suffix if 2 <= len(suffix) <= 5 else ".mp4"
+
+
+def title_with_year(meta) -> str:
+    year = re.search(r"\d{4}", meta.release_info or meta.released or "")
+    return f"{meta.name} ({year.group()})" if year else meta.name
+
+
+def media_path(folder: Path, meta, video, stream) -> Path:
+    title = title_with_year(meta)
+    folder_name = f"{title} [imdbid-{meta.id}]" if meta.id.startswith("tt") else title
+    extension = file_extension(stream)
+    if video is not None and (video.season or video.episode):
+        season = f"Season {video.season:02d}"
+        name = f"{meta.name} S{video.season:02d}E{video.episode:02d}{extension}"
+        return folder / "Shows" / safe_name(folder_name) / season / safe_name(name)
+    return folder / "Movies" / safe_name(folder_name) / safe_name(title + extension)
 
 
 class Downloads(GObject.Object):
@@ -51,12 +65,17 @@ class Downloads(GObject.Object):
 
     active = GObject.Property(type=int, default=0)
 
+    __gsignals__ = {
+        "finished": (GObject.SignalFlags.RUN_FIRST, None, (object,)),
+    }
+
     def __init__(self, settings, engine, start_engine):
         super().__init__()
         self.settings = settings
         self.engine = engine
         self.start_engine = start_engine
         self.store = Gio.ListStore(item_type=models.Download)
+        self.finished = Gio.ListStore(item_type=models.Download)
         self.tasks = {}
         self.http = httpx.AsyncClient(headers=HEADERS, timeout=httpx.Timeout(30, read=None),
                                       follow_redirects=True)
@@ -73,45 +92,63 @@ class Downloads(GObject.Object):
         for entry in entries:
             item = models.Download()
             item.update_data(**{key: value for key, value in entry.items() if key in SAVED_FIELDS})
-            if item.state == "downloading":
-                item.state = "paused"
+            if not item.title:
+                item.title = Path(item.path).stem
             if item.state == "done":
+                if Path(item.path).exists():
+                    item.progress = 1.0
+                    self.finished.append(item)
                 continue
+            if item.state in ("downloading", "queued"):
+                item.state = "paused"
             if item.size:
                 item.progress = item.downloaded / item.size
             self.store.append(item)
 
     def save_history(self):
-        entries = [{key: item.get_property(key) for key in SAVED_FIELDS} for item in self.store]
+        items = list(self.store) + list(self.finished)
+        entries = [{key: item.get_property(key) for key in SAVED_FIELDS} for item in items]
         path = self.history_path()
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(entries))
 
     def update_active(self):
-        self.active = sum(1 for item in self.store if item.state == "downloading")
+        self.active = sum(1 for item in self.store if item.state in ("downloading", "queued"))
 
     def folder(self) -> Path:
         chosen = self.settings.get_string("download-folder")
         return Path(chosen) if chosen else default_folder()
 
     def suggested_path(self, meta, video, stream) -> Path:
-        return self.folder() / safe_name(meta.name) / file_name(meta, video, stream)
+        return media_path(self.folder(), meta, video, stream)
 
-    def add(self, meta, video, stream, path: Path | None = None) -> models.Download:
+    def add(self, meta, video, stream, subtitle: str, path: Path | None = None) -> models.Download:
         path = unique_path(path or self.suggested_path(meta, video, stream))
         path.parent.mkdir(parents=True, exist_ok=True)
         item = models.Download()
         item.update_data(
-            id=uuid.uuid4().hex, path=str(path), url=stream.url, info_hash=stream.info_hash,
-            file_index=stream.file_index, trackers=stream.trackers or [], headers=stream.headers or {},
+            id=uuid.uuid4().hex, title=meta.name, subtitle=subtitle, poster=meta.poster,
+            meta_id=meta.id, meta_type=meta.type, video_id=video.id if video is not None else meta.id,
+            path=str(path), url=stream.url, info_hash=stream.info_hash, file_index=stream.file_index,
+            trackers=stream.trackers or [], headers=stream.headers or {},
         )
         self.store.insert(0, item)
         self.start(item)
         return item
 
     def start(self, item: models.Download):
-        item.state = "downloading"
-        self.tasks[item.id] = asyncio.create_task(self.run(item))
+        item.state = "queued"
+        self.start_next()
+
+    def start_next(self):
+        running = sum(1 for item in self.store if item.state == "downloading")
+        for item in reversed(list(self.store)):
+            if running >= MAX_RUNNING:
+                break
+            if item.state == "queued":
+                item.state = "downloading"
+                self.tasks[item.id] = asyncio.create_task(self.run(item))
+                running += 1
         self.update_active()
         self.save_history()
 
@@ -119,21 +156,30 @@ class Downloads(GObject.Object):
         task = self.tasks.pop(item.id, None)
         if task:
             task.cancel()
-        item.state = "paused"
-        self.update_active()
-        self.save_history()
+        item.update_data(state="paused", speed=0.0)
+        self.start_next()
 
     def remove(self, item: models.Download, delete_file: bool):
-        self.pause(item)
+        task = self.tasks.pop(item.id, None)
+        if task:
+            task.cancel()
         if delete_file:
             try:
                 os.remove(item.path)
             except FileNotFoundError:
                 pass
-        found, position = self.store.find(item)
-        if found:
-            self.store.remove(position)
-        self.update_active()
+        for store in (self.store, self.finished):
+            found, position = store.find(item)
+            if found:
+                store.remove(position)
+        self.start_next()
+
+    def forget_missing(self):
+        for item in list(self.finished):
+            if not Path(item.path).exists():
+                found, position = self.finished.find(item)
+                if found:
+                    self.finished.remove(position)
         self.save_history()
 
     def close(self):
@@ -166,19 +212,21 @@ class Downloads(GObject.Object):
         try:
             url = await self.source_url(item)
             await self.fetch(item, url)
-            item.update_data(state="done", progress=1.0)
+            item.update_data(state="done", progress=1.0, speed=0.0)
             found, position = self.store.find(item)
             if found:
                 self.store.remove(position)
+            self.finished.insert(0, item)
+            self.emit("finished", item)
         except asyncio.CancelledError:
             raise
         except Exception as error:
             print(f"download {item.path}: {error}")
-            item.state = "failed"
+            item.update_data(state="failed", speed=0.0)
         finally:
-            self.tasks.pop(item.id, None)
-            self.update_active()
-            self.save_history()
+            if self.tasks.get(item.id) is asyncio.current_task():
+                self.tasks.pop(item.id)
+                self.start_next()
 
     async def fetch(self, item: models.Download, url: str):
         path = Path(item.path)
@@ -197,11 +245,15 @@ class Downloads(GObject.Object):
                 item.size = offset + length
             done = offset
             shown = done
+            shown_at = time.monotonic()
             with open(path, "ab" if offset else "wb") as output:
                 async for chunk in response.aiter_bytes(CHUNK_SIZE):
                     await asyncio.to_thread(output.write, chunk)
                     done += len(chunk)
-                    if done - shown >= PROGRESS_STEP:
-                        shown = done
-                        item.update_data(downloaded=done, progress=done / item.size if item.size else 0.0)
+                    now = time.monotonic()
+                    if now - shown_at >= UPDATE_INTERVAL_S:
+                        speed = (done - shown) / (now - shown_at)
+                        shown, shown_at = done, now
+                        progress = done / item.size if item.size else 0.0
+                        item.update_data(downloaded=done, progress=progress, speed=speed)
             item.downloaded = done
