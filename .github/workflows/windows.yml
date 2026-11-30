@@ -1,0 +1,137 @@
+name: Windows
+
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "Attach the installer and zip to this existing release tag (leave empty to skip)"
+        required: false
+        default: ""
+  push:
+  pull_request:
+
+permissions:
+  contents: write
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          path-type: inherit
+          install: >-
+            mingw-w64-ucrt-x86_64-python
+            mingw-w64-ucrt-x86_64-python-gobject
+            mingw-w64-ucrt-x86_64-python-pip
+            mingw-w64-ucrt-x86_64-python-httpx
+            mingw-w64-ucrt-x86_64-python-pillow
+            mingw-w64-ucrt-x86_64-gtk4
+            mingw-w64-ucrt-x86_64-libadwaita
+            mingw-w64-ucrt-x86_64-librsvg
+            mingw-w64-ucrt-x86_64-blueprint-compiler
+            mingw-w64-ucrt-x86_64-meson
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-gettext-tools
+            mingw-w64-ucrt-x86_64-pyinstaller
+            mingw-w64-ucrt-x86_64-pyinstaller-hooks-contrib
+            mingw-w64-ucrt-x86_64-mpv
+            mingw-w64-ucrt-x86_64-ffmpeg
+            git
+            unzip
+
+      - name: Install Python packages
+        shell: msys2 {0}
+        run: python -m pip install --break-system-packages --disable-pip-version-check diskcache mpv
+
+      - name: Make the app icon
+        shell: msys2 {0}
+        run: |
+          mkdir -p build-icon
+          rsvg-convert -w 256 -h 256 -o build-icon/chelsea-256.png \
+            data/icons/hicolor/scalable/apps/io.github.riyaniii.Chelsea.svg
+          python - <<'PY'
+          from PIL import Image
+          sizes = [(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)]
+          Image.open("build-icon/chelsea-256.png").save("build-icon/chelsea.ico", sizes=sizes)
+          PY
+
+      - name: Build the bundle
+        shell: msys2 {0}
+        run: |
+          export CHELSEA_ICON="$(cygpath -m "$PWD/build-icon/chelsea.ico")"
+          bash build-aux/package.sh
+          cp build-icon/chelsea.ico build/chelsea.ico
+
+      - name: Smoke-test the bundled Jellyfin
+        shell: pwsh
+        run: |
+          $internal = (Resolve-Path "dist/Chelsea/_internal").Path
+          $work = Join-Path $env:RUNNER_TEMP "jellyfin"
+          New-Item -ItemType Directory -Force -Path "$work/config" | Out-Null
+          @'
+          <?xml version="1.0" encoding="utf-8"?>
+          <NetworkConfiguration xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+            <InternalHttpPort>8399</InternalHttpPort>
+            <LocalNetworkAddresses><string>127.0.0.1</string></LocalNetworkAddresses>
+          </NetworkConfiguration>
+          '@ | Set-Content "$work/config/network.xml"
+          $server = Start-Process -PassThru -NoNewWindow `
+            -FilePath "$internal/jellyfin/jellyfin.exe" `
+            -RedirectStandardOutput "$work/server.log" -RedirectStandardError "$work/server-err.log" `
+            -ArgumentList @("--datadir", "`"$work/data`"", "--configdir", "`"$work/config`"",
+                            "--cachedir", "`"$work/cache`"", "--logdir", "`"$work/log`"",
+                            "--ffmpeg", "`"$internal/ffmpeg.exe`"", "--nowebclient")
+          $ready = $false
+          for ($second = 0; $second -lt 120 -and -not $ready; $second++) {
+            Start-Sleep -Seconds 1
+            try { $ready = (Invoke-RestMethod -Uri http://127.0.0.1:8399/health -TimeoutSec 5) -eq "Healthy" } catch {}
+          }
+          Stop-Process -Id $server.Id -Force
+          if (-not $ready) {
+            Get-Content "$work/server.log", "$work/server-err.log" -Tail 60
+            throw "Jellyfin did not start"
+          }
+          Write-Host "Jellyfin ready after $second seconds"
+          & "$internal/ffprobe.exe" -version | Select-Object -First 1
+
+      - name: Build the installer and zip
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+          }
+          $version = (Get-Content build/version).Trim()
+          $env:CHELSEA_VERSION = $version
+          & $iscc build-aux\windows\chelsea.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed" }
+          Compress-Archive -Path dist/Chelsea -DestinationPath "installer/Chelsea-$version-Portable.zip"
+          Get-ChildItem installer
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Chelsea-Windows
+          path: installer/*
+          compression-level: 0
+
+      - name: Attach to release
+        if: startsWith(github.ref, 'refs/tags/') || inputs.release != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.release || github.ref_name }}
+          files: installer/*

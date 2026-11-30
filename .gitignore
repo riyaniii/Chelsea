@@ -3,3 +3,8 @@ _build/
 build/
 .flatpak/
 .flatpak-builder/
+/dist/
+/installer/
+/build-icon/
+/Chelsea.app/
+*.dmg

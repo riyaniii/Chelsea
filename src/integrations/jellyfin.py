@@ -8,6 +8,7 @@ import shutil
 import signal
 import socket
 import subprocess
+import sys
 import time
 from datetime import datetime, timezone
 from gettext import gettext as _
@@ -21,8 +22,8 @@ from .integration import Integration
 from .nuvio import isVideo
 
 ID_PREFIX = "jellyfin:"
-JELLYFIN = "/app/lib/jellyfin/jellyfin"
-FFMPEG = "/app/bin/ffmpeg"
+JELLYFIN = os.environ.get("CHELSEA_JELLYFIN", "/app/lib/jellyfin/jellyfin")
+FFMPEG = os.environ.get("CHELSEA_FFMPEG", "/app/bin/ffmpeg")
 ADMIN_NAME = "chelsea"
 CLIENT = 'MediaBrowser Client="Chelsea", Device="Chelsea", DeviceId="{device}", Version="1.0"'
 LIBRARIES = (("Movies", "movies"), ("Shows", "tvshows"))
@@ -92,6 +93,14 @@ def free_port() -> int:
 
 def stop_when_chelsea_dies():
     ctypes.CDLL("libc.so.6").prctl(SET_PARENT_DEATH_SIGNAL, signal.SIGTERM)
+
+
+def process_options() -> dict:
+    if sys.platform == "linux":
+        return {"preexec_fn": stop_when_chelsea_dies}
+    if sys.platform == "win32":
+        return {"creationflags": subprocess.CREATE_NO_WINDOW}
+    return {}
 
 
 def library_folders(download_folder: Path) -> dict:
@@ -214,7 +223,7 @@ class Jellyfin(Integration):
             "--logdir", str(log_folder),
             "--ffmpeg", FFMPEG,
             "--nowebclient",
-        ], stdout=self.log, stderr=subprocess.STDOUT, preexec_fn=stop_when_chelsea_dies)
+        ], stdout=self.log, stderr=subprocess.STDOUT, **process_options())
         print(f"[chelsea] jellyfin starting on {self.url}")
         await self.wait_until_healthy()
 
