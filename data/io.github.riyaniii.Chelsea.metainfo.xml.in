@@ -48,24 +48,40 @@
 
   <screenshots>
     <screenshot type="default">
-      <image>https://raw.githubusercontent.com/riyaniii/Chelsea/0.2.0/assets/Screenshots/home.png</image>
+      <image>https://raw.githubusercontent.com/riyaniii/Chelsea/0.3.0/assets/Screenshots/home.png</image>
       <caption>Home</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/riyaniii/Chelsea/0.2.0/assets/Screenshots/details.png</image>
+      <image>https://raw.githubusercontent.com/riyaniii/Chelsea/0.3.0/assets/Screenshots/details.png</image>
       <caption>Title details and episodes</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/riyaniii/Chelsea/0.2.0/assets/Screenshots/player.png</image>
+      <image>https://raw.githubusercontent.com/riyaniii/Chelsea/0.3.0/assets/Screenshots/player.png</image>
       <caption>Player</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/riyaniii/Chelsea/0.2.0/assets/Screenshots/discover.png</image>
+      <image>https://raw.githubusercontent.com/riyaniii/Chelsea/0.3.0/assets/Screenshots/discover.png</image>
       <caption>Discover</caption>
     </screenshot>
   </screenshots>
 
   <releases>
+    <release version="0.3.0" date="2026-12-01">
+      <description translate="no">
+        <ul>
+          <li>Chelsea now runs on macOS and Windows too</li>
+          <li>Search and filter your Stash by type, quality, rating, year, genre and more</li>
+          <li>The player keeps the video's shape when you resize the window</li>
+          <li>Home shows every catalog from your addons, not just the first 12</li>
+          <li>Pages keep up with addon and download changes without reloading</li>
+          <li>Downloads now live in Stash and Home, and stay out of Discover and Library</li>
+          <li>New Jellyfin settings to watch for new files or scan right away</li>
+          <li>Episode thumbnails keep their shape, and cut-off titles show in full on hover</li>
+          <li>More Like This no longer squeezes the title page</li>
+          <li>Watched progress for downloads updates right after you finish</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.2.0" date="2026-11-30">
       <description translate="no">
         <ul>

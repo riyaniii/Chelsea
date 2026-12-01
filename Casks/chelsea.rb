@@ -1,7 +1,7 @@
 cask "chelsea" do
   arch arm: "arm64", intel: "x86_64"
 
-  version "0.2.0"
+  version "0.3.0"
   sha256 :no_check
 
   url "https://github.com/riyaniii/Chelsea/releases/download/#{version}/Chelsea-#{version}-#{arch}.dmg"
