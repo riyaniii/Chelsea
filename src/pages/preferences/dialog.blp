@@ -28,6 +28,11 @@ template $ChelseaPreferencesDialog : Adw.PreferencesDialog {
         title: _("Resize Window to Video");
         subtitle: _("Fit the window to the video when it starts playing");
       }
+
+      Adw.SwitchRow keep_aspect_row {
+        title: _("Keep Aspect Ratio");
+        subtitle: _("Keep the shape of the video when resizing the window");
+      }
     }
 
     Adw.PreferencesGroup {

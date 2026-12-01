@@ -3,6 +3,7 @@ import asyncio
 from gi.repository import Adw, GLib, Gtk
 
 from .. import actions
+from ..pages.player.aspect_lock import AspectLock
 from ..pages.profiles import ProfilesPage
 from .main_view import ChelseaMainView
 
@@ -25,6 +26,7 @@ class ChelseaWindow(Adw.ApplicationWindow):
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
+        self.aspect_lock = AspectLock(self)
         self.main_view = ChelseaMainView()
         for name in VIEW_PARTS:
             setattr(self, name, getattr(self.main_view, name))

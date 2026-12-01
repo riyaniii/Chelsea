@@ -46,6 +46,11 @@
       <summary>Resize the window to the video</summary>
       <description>Resize the window to fit a video when it starts playing, unless the window is maximized or fullscreen.</description>
     </key>
+    <key name="keep-aspect-ratio" type="b">
+      <default>true</default>
+      <summary>Keep the video aspect ratio when resizing</summary>
+      <description>While a video plays, resizing the window keeps the shape of the video so no black bars appear. Only works on Wayland.</description>
+    </key>
     <key name="audio-passthrough" type="b">
       <default>false</default>
       <summary>Audio passthrough</summary>

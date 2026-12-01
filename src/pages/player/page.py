@@ -344,6 +344,7 @@ class PlayerPage(Adw.NavigationPage):
             if self.window.is_fullscreen():
                 self.window.unfullscreen()
             self.window.set_cursor(None)
+            self.window.aspect_lock.set_ratio(0)
         self.set_inhibit(False)
         for name in ("hide_source", "status_source", "save_source", "space_source", "pause_source"):
             source = getattr(self, name)
@@ -739,6 +740,7 @@ class PlayerPage(Adw.NavigationPage):
         self.opening = False
         self.update_status()
         self.fit_window()
+        self.lock_aspect()
 
     def fit_window(self):
         if self.window_fitted or self.window is None or not self.settings.get_boolean("resize-window"):
@@ -749,6 +751,14 @@ class PlayerPage(Adw.NavigationPage):
         if width <= 0 or height <= 0:
             return
         self.resize_window(*video_shaped_size(self.window, width, height))
+
+    def lock_aspect(self):
+        if self.window is None:
+            return
+        width = self.video_widget.get("dwidth", 0)
+        height = self.video_widget.get("dheight", 0)
+        locked = self.settings.get_boolean("keep-aspect-ratio") and width > 0 and height > 0
+        self.window.aspect_lock.set_ratio(width / height if locked else 0)
 
     def resize_window(self, width: int, height: int):
         for animation in self.resize_animations:
