@@ -99,9 +99,10 @@ class HomePage(Adw.Bin):
         return hero
 
     def make_row(self, catalog):
-        row = Row(catalog_title(catalog), show_all=True)
+        from_jellyfin = catalog.source_id == "jellyfin"
+        row = Row(catalog_title(catalog), show_all=not from_jellyfin)
         row.catalog = catalog
-        row.integration = self.jellyfin if catalog.source_id == "jellyfin" else self.stremio
+        row.integration = self.jellyfin if from_jellyfin else self.stremio
         row.task = None
         row.set_loading()
         row.connect("see-all", self.on_see_all)

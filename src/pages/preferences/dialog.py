@@ -36,6 +36,8 @@ class PreferencesDialog(Adw.PreferencesDialog):
     advisories_row = Gtk.Template.Child()
     download_folder_row = Gtk.Template.Child()
     ask_location_row = Gtk.Template.Child()
+    jellyfin_group = Gtk.Template.Child()
+    realtime_monitor_row = Gtk.Template.Child()
     audio_language_row = Gtk.Template.Child()
     subtitle_language_row = Gtk.Template.Child()
     hide_subtitles_row = Gtk.Template.Child()
@@ -69,6 +71,9 @@ class PreferencesDialog(Adw.PreferencesDialog):
         self.settings.bind("torrent-upload", self.upload_row, "active", Gio.SettingsBindFlags.DEFAULT)
         self.settings.bind("ask-download-location", self.ask_location_row, "active", Gio.SettingsBindFlags.DEFAULT)
         self.download_folder_row.set_subtitle(folder_label(self.settings))
+        self.settings.bind("jellyfin-realtime-monitor", self.realtime_monitor_row, "active",
+                           Gio.SettingsBindFlags.DEFAULT)
+        self.jellyfin_group.set_visible(app.jellyfin.available)
         setup_language_row(self.audio_language_row, self.settings, "audio-language")
         setup_language_row(self.subtitle_language_row, self.settings, "subtitle-language")
         self.settings.bind("hide-other-subtitles", self.hide_subtitles_row, "active", Gio.SettingsBindFlags.DEFAULT)
@@ -189,6 +194,12 @@ class PreferencesDialog(Adw.PreferencesDialog):
     @Gtk.Template.Callback()
     def on_download_folder_activated(self, row):
         choose_folder(self.get_root(), self.settings, row)
+
+    @Gtk.Template.Callback()
+    def on_scan_library_activated(self, row):
+        app = Gio.Application.get_default()
+        app.jellyfin.runInBackground(app.jellyfin.add_downloads(app.downloads.folder()))
+        self.add_toast(Adw.Toast(title=_("Scanning the download location")))
 
     @Gtk.Template.Callback()
     def on_clear_cache_activated(self, row):

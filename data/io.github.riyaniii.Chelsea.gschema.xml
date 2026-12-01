@@ -31,6 +31,11 @@
       <summary>Ask where to save downloads</summary>
       <description>Ask for a location every time something is downloaded.</description>
     </key>
+    <key name="jellyfin-realtime-monitor" type="b">
+      <default>true</default>
+      <summary>Watch the download folder</summary>
+      <description>Let Jellyfin pick up new or changed files in the download folder on its own.</description>
+    </key>
     <key name="hardware-decoding" type="b">
       <default>true</default>
       <summary>Hardware decoding</summary>

@@ -5,6 +5,8 @@ from gi.repository import Gio, GObject, Gtk
 from ...components.formats import release_date
 from ...integrations import models
 
+THUMBNAIL_HEIGHT = 90
+
 
 @Gtk.Template(resource_path='/io/github/riyaniii/Chelsea/pages/details/episode_row.ui')
 class EpisodeRow(Gtk.ListBoxRow):
@@ -54,3 +56,17 @@ class EpisodeRow(Gtk.ListBoxRow):
     @Gtk.Template.Callback()
     def has_progress(self, obj, progress):
         return progress > 0.0
+
+    @Gtk.Template.Callback()
+    def thumbnail_width(self, obj, paintable):
+        ratio = paintable.get_intrinsic_aspect_ratio() if paintable is not None else 0
+        if ratio <= 0:
+            ratio = 16 / 9
+        return round(THUMBNAIL_HEIGHT * ratio)
+
+    @Gtk.Template.Callback()
+    def on_query_tooltip(self, label, x, y, keyboard, tooltip):
+        if not label.get_layout().is_ellipsized():
+            return False
+        tooltip.set_text(label.get_label())
+        return True

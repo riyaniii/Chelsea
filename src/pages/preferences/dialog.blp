@@ -193,6 +193,28 @@ template $ChelseaPreferencesDialog : Adw.PreferencesDialog {
         subtitle: _("Choose where to save each download");
       }
     }
+
+    Adw.PreferencesGroup jellyfin_group {
+      title: _("Jellyfin");
+      description: _("Jellyfin organizes the download location into movies and shows");
+
+      Adw.SwitchRow realtime_monitor_row {
+        title: _("Watch for New Files");
+        subtitle: _("Pick up files added to the download location right away");
+      }
+
+      Adw.ActionRow {
+        title: _("Scan Library Now");
+        subtitle: _("Look for new or changed files in the download location");
+        activatable: true;
+        activated => $on_scan_library_activated();
+
+        [suffix]
+        Gtk.Image {
+          icon-name: "view-refresh-symbolic";
+        }
+      }
+    }
   }
 
   Adw.PreferencesPage {

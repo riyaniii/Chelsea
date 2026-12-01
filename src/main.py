@@ -51,9 +51,10 @@ class ChelseaApplication(Adw.Application):
         from .downloads import Downloads
         self.downloads = Downloads(self.settings, self.engine, self.start_engine)
         self.downloads.connect('finished', self.on_download_finished)
-        self.jellyfin = Jellyfin(self.images)
+        self.jellyfin = Jellyfin(self.images, self.settings)
         self.playback_memory = PlaybackMemory()
         self.settings.connect('changed::download-folder', self.on_download_folder_changed)
+        self.settings.connect('changed::jellyfin-realtime-monitor', self.on_realtime_monitor_changed)
         self.mpris = MPRIS(self)
 
         self.create_action('quit', lambda *args: self.quit(), ['<control>q'])
@@ -147,6 +148,10 @@ class ChelseaApplication(Adw.Application):
             self.jellyfin.runInBackground(self.jellyfin.add_libraries(folder))
         elif has_videos(folder):
             asyncio.create_task(self.start_jellyfin())
+
+    def on_realtime_monitor_changed(self, settings, key) -> None:
+        if self.jellyfin.serverRunning:
+            self.jellyfin.runInBackground(self.jellyfin.update_library_options())
 
     def do_activate(self) -> None:
         if self.window is not None:

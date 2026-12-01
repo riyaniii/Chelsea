@@ -124,8 +124,9 @@ class Jellyfin(Integration):
     serverStarting = GObject.Property(type=bool, default=False)
     catalog_revision = GObject.Property(type=int, default=0)
 
-    def __init__(self, images):
+    def __init__(self, images, settings):
         super().__init__(images)
+        self.settings = settings
         self.process = None
         self.log = None
         self.url = ""
@@ -280,6 +281,17 @@ class Jellyfin(Integration):
                                     params={"name": name, "collectionType": kind, "paths": str(folder),
                                             "refreshLibrary": "true"},
                                     json={"LibraryOptions": {}})
+        await self.update_library_options()
+
+    async def update_library_options(self):
+        realtime = self.settings.get_boolean("jellyfin-realtime-monitor")
+        for library in await self.send_request("GET", "/Library/VirtualFolders", self.admin_token):
+            options = library.get("LibraryOptions") or {}
+            if options.get("EnableRealtimeMonitor") == realtime:
+                continue
+            options["EnableRealtimeMonitor"] = realtime
+            await self.send_request("POST", "/Library/VirtualFolders/LibraryOptions", self.admin_token,
+                                    json={"Id": library["ItemId"], "LibraryOptions": options})
 
     async def add_downloads(self, download_folder: Path):
         if not self.serverRunning:

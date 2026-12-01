@@ -45,6 +45,7 @@ class DetailsPage(Adw.NavigationPage):
     error_page = Gtk.Template.Child()
     hero = Gtk.Template.Child()
     details_box = Gtk.Template.Child()
+    scroller = Gtk.Template.Child()
     title_menu_button = Gtk.Template.Child()
 
     def __init__(self, meta: models.Meta, play: bool = False, **kwargs):
@@ -65,9 +66,13 @@ class DetailsPage(Adw.NavigationPage):
         group.add_action(close)
         self.insert_action_group("panel", group)
         self.similar_row = None
+        self.scroller.get_vadjustment().connect("notify::page-size", self.on_page_size_changed)
         if is_jellyfin(meta.id):
             self.add_title_actions()
         self.load()
+
+    def on_page_size_changed(self, adjustment, pspec):
+        self.hero.set_property("min-height", round(adjustment.get_page_size()))
 
     def add_title_actions(self):
         group = Gio.SimpleActionGroup()

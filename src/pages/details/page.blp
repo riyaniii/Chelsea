@@ -75,7 +75,7 @@ template $ChelseaDetailsPage : Adw.NavigationPage {
         Gtk.StackPage {
           name: "content";
 
-          child: Gtk.ScrolledWindow {
+          child: Gtk.ScrolledWindow scroller {
             hscrollbar-policy: never;
 
             child: Gtk.Box details_box {

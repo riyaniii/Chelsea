@@ -69,7 +69,7 @@ class Hero(Gtk.Overlay):
 
     model = GObject.Property(type=models.Meta)
     play_label = GObject.Property(type=str, default=_("Play"))
-    min_height = GObject.Property(type=int, default=420)
+    min_height = GObject.Property(type=int, default=400)
     description_lines = GObject.Property(type=int, default=3)
     compact = GObject.Property(type=bool, default=False)
     show_people = GObject.Property(type=bool, default=False)

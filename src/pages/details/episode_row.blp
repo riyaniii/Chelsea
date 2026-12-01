@@ -22,7 +22,7 @@ template $ChelseaEpisodeRow : Gtk.ListBoxRow {
       valign: start;
 
       child: Adw.Bin {
-        width-request: 160;
+        width-request: bind $thumbnail_width(template.video as <$ChelseaVideo>.paintable) as <int>;
         height-request: 90;
       };
 
@@ -64,13 +64,16 @@ template $ChelseaEpisodeRow : Gtk.ListBoxRow {
     Gtk.Box {
       orientation: vertical;
       hexpand: true;
-      valign: start;
+      valign: fill;
+      vexpand: true;
       spacing: 2;
 
       Gtk.Label {
         hexpand: true;
         xalign: 0;
         ellipsize: end;
+        has-tooltip: true;
+        query-tooltip => $on_query_tooltip();
         label: bind $title_text(template.video as <$ChelseaVideo>.episode, template.video as <$ChelseaVideo>.title) as <string>;
       }
 
@@ -86,6 +89,8 @@ template $ChelseaEpisodeRow : Gtk.ListBoxRow {
         wrap-mode: word_char;
         lines: 2;
         ellipsize: end;
+        has-tooltip: true;
+        query-tooltip => $on_query_tooltip();
       }
 
       Gtk.Label {
@@ -94,7 +99,8 @@ template $ChelseaEpisodeRow : Gtk.ListBoxRow {
           "caption"
         ]
         xalign: 1;
-        yalign: 1;
+        valign: end;
+        vexpand: true;
         label: bind $date_text(template.video as <$ChelseaVideo>.released) as <string>;
       }
     }

@@ -7,7 +7,6 @@ from ...components import Grid
 from ...components.dropdowns import make_shrinkable
 from ...components.formats import type_title
 from ...integrations import models
-from ...integrations.jellyfin import is_jellyfin
 
 ALL_GENRES = _("All Genres")
 
@@ -32,7 +31,6 @@ class DiscoverPage(Adw.Bin):
         make_shrinkable(self.type_dropdown, self.catalog_dropdown, self.genre_dropdown)
         app = Gio.Application.get_default()
         self.stremio = app.stremio
-        self.jellyfin = app.jellyfin
         self.store = Gio.ListStore(item_type=models.Meta)
         self.grid.bind_model(self.store)
         self.types = []
@@ -45,8 +43,6 @@ class DiscoverPage(Adw.Bin):
 
         self.stremio.connect("notify::addons-revision", lambda *args: self.refresh_types())
         self.stremio.connect("notify::ready", lambda *args: self.refresh_types())
-        self.jellyfin.connect("notify::ready", lambda *args: self.refresh_types())
-        self.jellyfin.connect("notify::catalog-revision", lambda *args: self.on_downloads_changed())
         self.refresh_types()
 
     @property
@@ -70,19 +66,10 @@ class DiscoverPage(Adw.Bin):
             return self.types[index]
         return None
 
-    def on_downloads_changed(self):
-        showing_downloads = self.catalog is not None and is_jellyfin(self.catalog.base_url)
-        self.refresh_types()
-        if showing_downloads and self.catalog is not None and is_jellyfin(self.catalog.base_url):
-            self.reload()
-
     def refresh_types(self):
         if not self.stremio.ready:
             return
         types = self.stremio.catalogTypes()
-        for meta_type in self.jellyfin.catalogTypes():
-            if meta_type not in types:
-                types.append(meta_type)
         if types != self.types:
             chosen = self.meta_type
             self.updating = True
@@ -94,7 +81,7 @@ class DiscoverPage(Adw.Bin):
 
     def refresh_catalogs(self):
         previous = self.catalog
-        catalogs = self.stremio.browseCatalogs() + self.jellyfin.browseCatalogs()
+        catalogs = self.stremio.browseCatalogs()
         catalogs = [catalog for catalog in catalogs if catalog.type == self.meta_type]
         keys = [catalog.key for catalog in catalogs]
         if keys != [catalog.key for catalog in self.catalogs]:
@@ -127,7 +114,7 @@ class DiscoverPage(Adw.Bin):
             self.reload()
 
     def select_catalog(self, key: str):
-        for catalog in self.stremio.browseCatalogs() + self.jellyfin.browseCatalogs():
+        for catalog in self.stremio.browseCatalogs():
             if catalog.key != key:
                 continue
             if catalog.type in self.types:
@@ -157,8 +144,7 @@ class DiscoverPage(Adw.Bin):
     async def load_page(self):
         catalog = self.catalog
         try:
-            integration = self.jellyfin if is_jellyfin(catalog.base_url) else self.stremio
-            metas = await integration.getCatalog(catalog, skip=self.store.get_n_items(), genre=self.genre)
+            metas = await self.stremio.getCatalog(catalog, skip=self.store.get_n_items(), genre=self.genre)
         except asyncio.CancelledError:
             raise
         except Exception as error:

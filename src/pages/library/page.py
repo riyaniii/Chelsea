@@ -26,16 +26,11 @@ class LibraryPage(Adw.Bin):
         make_shrinkable(self.type_dropdown, self.sort_dropdown)
         app = Gio.Application.get_default()
         self.stremio = app.stremio
-        self.jellyfin = app.jellyfin
         self.types = [""]
         self.filter = Gtk.CustomFilter.new(self.filter_func)
         self.sorter = Gtk.CustomSorter.new(self.sort_func)
         self.type_dropdown.set_model(Gtk.StringList.new([_("All")]))
-        libraries = Gio.ListStore(item_type=Gio.ListModel)
-        libraries.append(self.stremio.library)
-        libraries.append(self.jellyfin.library)
-        both = Gtk.FlattenListModel(model=libraries)
-        filtered = Gtk.FilterListModel(model=both, filter=self.filter)
+        filtered = Gtk.FilterListModel(model=self.stremio.library, filter=self.filter)
         self.model = Gtk.SortListModel(model=filtered, sorter=self.sorter)
         self.grid.bind_model(self.model, get_meta=lambda item: item.meta)
         self.model.connect("items-changed", lambda *args: self.update_state())
@@ -43,12 +38,11 @@ class LibraryPage(Adw.Bin):
         self.stremio.bind_property("signed-in", self.sign_in_button, "visible",
                                        GObject.BindingFlags.SYNC_CREATE | GObject.BindingFlags.INVERT_BOOLEAN)
         self.stremio.connect("notify::library-revision", lambda *args: self.on_library_changed())
-        self.jellyfin.connect("notify::library-revision", lambda *args: self.on_library_changed())
         self.on_library_changed()
 
     def on_library_changed(self):
         types = [""]
-        for item in self.stremio.savedItems() + self.jellyfin.savedItems():
+        for item in self.stremio.savedItems():
             if item.type not in types:
                 types.append(item.type)
         if types != self.types:
