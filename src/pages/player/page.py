@@ -134,6 +134,7 @@ class PlayerPage(Adw.NavigationPage):
         self.advisory_done = False
         self.fallbacks = 0
         self.tried_streams = set()
+        self.stream_played = False
         self.task = None
         self.hide_source = 0
         self.status_source = 0
@@ -396,6 +397,7 @@ class PlayerPage(Adw.NavigationPage):
         start = self.resume_position()
         self.set_status(_("Loading"))
         self.url = url
+        self.stream_played = False
         self.window_fitted = False
         self.video_widget.play(url, start=start, headers=self.stream.headers)
         self.thumb_loaded = False
@@ -440,7 +442,7 @@ class PlayerPage(Adw.NavigationPage):
 
     def stream_failed(self, detail: str):
         self.memory.forget_stream(self.meta.id)
-        if self.fallbacks < MAX_FALLBACKS and self.tracked:
+        if self.fallbacks < MAX_FALLBACKS and self.tracked and not self.stream_played:
             self.fallbacks += 1
             self.task = asyncio.create_task(self.try_next_stream(detail))
         else:
@@ -738,6 +740,7 @@ class PlayerPage(Adw.NavigationPage):
             if not self.advisory_done:
                 asyncio.create_task(self.show_advisory())
         self.opening = False
+        self.stream_played = True
         self.update_status()
         self.fit_window()
         self.lock_aspect()
@@ -1024,7 +1027,11 @@ class PlayerPage(Adw.NavigationPage):
         self.app.mpris.update()
 
     def on_end_file(self, widget, reason):
-        if reason == "4" and not self.switching:
+        if reason != "4" or self.switching:
+            return
+        if self.stream_played:
+            self.reload_stream()
+        else:
             self.stream_failed(_("The stream could not be decoded"))
 
     def on_message(self, widget, name):
