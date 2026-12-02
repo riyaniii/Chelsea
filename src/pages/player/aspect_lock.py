@@ -79,6 +79,7 @@ class AspectLock:
         self.listener = None
         self.bounds = None
         self.drag_start = None
+        self.drag_edge = None
         self.last_request = None
         self.last_result = None
         self.min_width = 0
@@ -134,41 +135,72 @@ class AspectLock:
 
     def locked_size(self, width: int, height: int, states: set) -> tuple:
         if not self.ratio or width <= 0 or height <= 0:
-            self.drag_start = None
+            self.end_drag()
             return width, height
         if MAXIMIZED in states or FULLSCREEN in states or states & TILED:
-            self.drag_start = None
+            self.end_drag()
             self.last_request = None
             self.last_result = None
             return width, height
-        if abs(width - height * self.ratio) <= 1 and RESIZING not in states:
-            self.drag_start = None
-            self.last_request = (width, height)
-            self.last_result = (width, height)
-            return width, height
         if RESIZING in states:
-            if self.drag_start is None:
-                self.drag_start = (width, height)
-            start_width, start_height = self.drag_start
+            result = self.dragged_size(width, height)
         else:
+            if abs(width - height * self.ratio) <= 1:
+                self.end_drag()
+                self.last_request = (width, height)
+                self.last_result = (width, height)
+                return width, height
             if (width, height) == self.last_request:
-                self.drag_start = None
+                self.end_drag()
                 return self.last_result
-            start_width, start_height = self.drag_start or self.last_request or (width, height)
-            self.drag_start = None
-        width_change = abs(width - start_width) / start_width
-        height_change = abs(height - start_height) / start_height
-        if width_change >= height_change:
-            result = (width, round(width / self.ratio))
-        else:
-            result = (round(height * self.ratio), height)
-        if self.bounds is not None:
-            largest_width = min(self.bounds[0], round(self.bounds[1] * self.ratio))
-            if result[0] > largest_width:
-                result = (largest_width, round(largest_width / self.ratio))
-        smallest_width = max(self.min_width, round(self.min_height * self.ratio))
-        if result[0] < smallest_width:
-            result = (smallest_width, round(smallest_width / self.ratio))
+            start = self.drag_start or self.last_request or (width, height)
+            self.end_drag()
+            result = self.follow_bigger_change(width, height, start)
+        result = self.within_limits(result)
         self.last_request = (width, height)
         self.last_result = result
         return result
+
+    def dragged_size(self, width: int, height: int) -> tuple:
+        if self.drag_start is None:
+            self.drag_start = (width, height)
+        start_width, start_height = self.drag_start
+        if self.drag_edge is None:
+            if width != start_width and height != start_height:
+                self.drag_edge = "corner"
+            elif width != start_width:
+                self.drag_edge = "left or right"
+            elif height != start_height:
+                self.drag_edge = "top or bottom"
+        if self.drag_edge == "left or right":
+            return self.size_from_width(width)
+        if self.drag_edge == "top or bottom":
+            return self.size_from_height(height)
+        return self.follow_bigger_change(width, height, self.drag_start)
+
+    def follow_bigger_change(self, width: int, height: int, start: tuple) -> tuple:
+        width_change = abs(width - start[0]) / start[0]
+        height_change = abs(height - start[1]) / start[1]
+        if width_change >= height_change:
+            return self.size_from_width(width)
+        return self.size_from_height(height)
+
+    def size_from_width(self, width: int) -> tuple:
+        return width, round(width / self.ratio)
+
+    def size_from_height(self, height: int) -> tuple:
+        return round(height * self.ratio), height
+
+    def within_limits(self, size: tuple) -> tuple:
+        if self.bounds is not None:
+            largest_width = min(self.bounds[0], round(self.bounds[1] * self.ratio))
+            if size[0] > largest_width:
+                size = self.size_from_width(largest_width)
+        smallest_width = max(self.min_width, round(self.min_height * self.ratio))
+        if size[0] < smallest_width:
+            size = self.size_from_width(smallest_width)
+        return size
+
+    def end_drag(self):
+        self.drag_start = None
+        self.drag_edge = None
