@@ -26,11 +26,6 @@
       <summary>Download folder</summary>
       <description>Where downloads are saved, each in a folder named after its movie or series. Empty means the Downloads folder.</description>
     </key>
-    <key name="ask-download-location" type="b">
-      <default>false</default>
-      <summary>Ask where to save downloads</summary>
-      <description>Ask for a location every time something is downloaded.</description>
-    </key>
     <key name="jellyfin-realtime-monitor" type="b">
       <default>true</default>
       <summary>Watch the download folder</summary>

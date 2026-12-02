@@ -35,7 +35,6 @@ class PreferencesDialog(Adw.PreferencesDialog):
     skip_segments_row = Gtk.Template.Child()
     advisories_row = Gtk.Template.Child()
     download_folder_row = Gtk.Template.Child()
-    ask_location_row = Gtk.Template.Child()
     jellyfin_group = Gtk.Template.Child()
     realtime_monitor_row = Gtk.Template.Child()
     audio_language_row = Gtk.Template.Child()
@@ -69,7 +68,6 @@ class PreferencesDialog(Adw.PreferencesDialog):
         self.update_pattern_row()
         self.settings.bind("torrent-cache-size", self.cache_row, "value", Gio.SettingsBindFlags.DEFAULT)
         self.settings.bind("torrent-upload", self.upload_row, "active", Gio.SettingsBindFlags.DEFAULT)
-        self.settings.bind("ask-download-location", self.ask_location_row, "active", Gio.SettingsBindFlags.DEFAULT)
         self.download_folder_row.set_subtitle(folder_label(self.settings))
         self.settings.bind("jellyfin-realtime-monitor", self.realtime_monitor_row, "active",
                            Gio.SettingsBindFlags.DEFAULT)

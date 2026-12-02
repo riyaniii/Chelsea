@@ -33,7 +33,6 @@ class SetupDialog(Adw.Dialog):
     audio_language_row = Gtk.Template.Child()
     subtitle_language_row = Gtk.Template.Child()
     download_folder_row = Gtk.Template.Child()
-    ask_location_row = Gtk.Template.Child()
 
     def __init__(self, login_only: bool = False, email: str = ""):
         super().__init__()
@@ -51,7 +50,6 @@ class SetupDialog(Adw.Dialog):
         self.settings.bind('hardware-decoding', self.hwdec_row, 'active', Gio.SettingsBindFlags.DEFAULT)
         setup_language_row(self.audio_language_row, self.settings, 'audio-language')
         setup_language_row(self.subtitle_language_row, self.settings, 'subtitle-language')
-        self.settings.bind('ask-download-location', self.ask_location_row, 'active', Gio.SettingsBindFlags.DEFAULT)
         self.download_folder_row.set_subtitle(folder_label(self.settings))
         profile = self.settings.get_string('torrent-profile')
         self.profile_row.set_selected(PROFILES.index(profile) if profile in PROFILES else 1)

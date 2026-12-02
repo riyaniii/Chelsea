@@ -119,11 +119,8 @@ class Downloads(GObject.Object):
         chosen = self.settings.get_string("download-folder")
         return Path(chosen) if chosen else default_folder()
 
-    def suggested_path(self, meta, video, stream) -> Path:
-        return media_path(self.folder(), meta, video, stream)
-
-    def add(self, meta, video, stream, subtitle: str, path: Path | None = None) -> models.Download:
-        path = unique_path(path or self.suggested_path(meta, video, stream))
+    def add(self, meta, video, stream, subtitle: str) -> models.Download:
+        path = unique_path(media_path(self.folder(), meta, video, stream))
         path.parent.mkdir(parents=True, exist_ok=True)
         item = models.Download()
         item.update_data(

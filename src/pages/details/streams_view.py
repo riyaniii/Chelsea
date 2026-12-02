@@ -116,21 +116,7 @@ class StreamsView(Adw.Bin):
 
     def download(self, stream: models.Stream):
         app = Gio.Application.get_default()
-        if not app.settings.get_boolean("ask-download-location"):
-            item = app.downloads.add(self.meta, self.video, stream, episode_label(self.video))
-            app.activate_action("show_toast", GLib.Variant("s", _("Downloading {}").format(Path(item.path).name)))
-            return
-        suggested = app.downloads.suggested_path(self.meta, self.video, stream)
-        dialog = Gtk.FileDialog(title=_("Save Download"), initial_name=suggested.name)
-        dialog.save(self.get_root(), None, self.on_save_chosen, stream)
-
-    def on_save_chosen(self, dialog, result, stream):
-        try:
-            file = dialog.save_finish(result)
-        except GLib.Error:
-            return
-        app = Gio.Application.get_default()
-        item = app.downloads.add(self.meta, self.video, stream, episode_label(self.video), Path(file.get_path()))
+        item = app.downloads.add(self.meta, self.video, stream, episode_label(self.video))
         app.activate_action("show_toast", GLib.Variant("s", _("Downloading {}").format(Path(item.path).name)))
 
     def play(self, stream: models.Stream, from_start: bool = False):
