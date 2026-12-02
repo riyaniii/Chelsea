@@ -158,7 +158,12 @@ class AspectLock:
             self.drag_start = None
         width_change = abs(width - start_width) / start_width
         height_change = abs(height - start_height) / start_height
-        if width_change >= height_change:
+        if RESIZING in states:
+            if width <= height * self.ratio:
+                result = (width, round(width / self.ratio))
+            else:
+                result = (round(height * self.ratio), height)
+        elif width_change >= height_change:
             result = (width, round(width / self.ratio))
         else:
             result = (round(height * self.ratio), height)
